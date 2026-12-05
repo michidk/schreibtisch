@@ -1,0 +1,166 @@
+{{- $secret := required "existingSecret is required (password, secret, upstream-token)" .Values.existingSecret -}}
+{{- if and .Values.hodor.trustedProxyCidrs (not .Values.hodor.trustProxy) -}}
+{{- fail "hodor.trustProxy must be enabled when trustedProxyCidrs is set" -}}
+{{- end -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "schreibtisch.fullname" . }}
+  labels:
+    {{- include "schreibtisch.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "schreibtisch.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "schreibtisch.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: app
+          image: {{ include "schreibtisch.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          env:
+            - name: APP_HOST
+              value: "127.0.0.1"
+            - name: PORT
+              value: "3000"
+            - name: DATA_DIR
+              value: /data
+            - name: PROVIDER_SECRETS_DIR
+              value: /data/provider-secrets
+            - name: CODEX_PROVIDER
+              value: "false"
+            - name: UPSTREAM_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret }}
+                  key: upstream-token
+          startupProbe:
+            exec:
+              command: [bun, -e, "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+            timeoutSeconds: 3
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command: [bun, -e, "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+            timeoutSeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: [bun, -e, "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+            timeoutSeconds: 3
+            periodSeconds: 30
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: app-tmp
+              mountPath: /tmp
+        - name: hodor
+          image: {{ .Values.hodor.image | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: gate
+              containerPort: 8080
+          env:
+            - name: PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret }}
+                  key: password
+            - name: SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret }}
+                  key: secret
+            - name: UPSTREAM_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret }}
+                  key: upstream-token
+            - name: UPSTREAM_HEADER
+              value: "X-Schreibtisch-Gate: $(UPSTREAM_TOKEN)"
+            - name: UPSTREAM
+              value: "http://127.0.0.1:3000"
+            - name: PRESERVE_HOST
+              value: "true"
+            - name: TITLE
+              value: {{ .Values.hodor.title | quote }}
+            - name: SECURE_COOKIE
+              value: {{ or .Values.hodor.secureCookie (not (empty .Values.ingress.tls)) | quote }}
+            - name: TRUST_PROXY
+              value: {{ .Values.hodor.trustProxy | quote }}
+            {{- with .Values.hodor.trustedProxyCidrs }}
+            - name: TRUSTED_PROXY_CIDRS
+              value: {{ join "," . | quote }}
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: /_gate/health
+              port: gate
+          livenessProbe:
+            httpGet:
+              path: /_gate/health
+              port: gate
+          resources:
+            {{- toYaml .Values.hodor.resources | nindent 12 }}
+          volumeMounts:
+            - name: hodor-tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "schreibtisch.claim" . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: app-tmp
+          emptyDir: {}
+        - name: hodor-tmp
+          emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

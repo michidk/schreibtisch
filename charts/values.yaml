@@ -1,0 +1,48 @@
+image:
+  repository: ghcr.io/michidk/schreibtisch
+  tag: latest
+  digest: ''
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+nameOverride: ''
+fullnameOverride: ''
+# Required Secret keys: password, secret (Hodor session key), upstream-token.
+existingSecret: ''
+persistence:
+  enabled: true
+  existingClaim: ''
+  size: 5Gi
+  storageClass: ''
+  retain: true
+service:
+  type: ClusterIP
+  port: 80
+ingress:
+  enabled: false
+  className: ''
+  annotations: {}
+  host: schreibtisch.example.com
+  tls: []
+hodor:
+  image: ghcr.io/michidk/hodor@sha256:a3df75a6d24d4de620e3b48489b3dfa3d57e9c09ad52c812bf3bac49f3b45cde
+  title: Schreibtisch Login
+  secureCookie: false
+  # Enable only when the ingress proxy is trusted to supply forwarding headers.
+  trustProxy: false
+  trustedProxyCidrs: []
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 1Gi
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

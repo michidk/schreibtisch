@@ -9,3 +9,5 @@ dist/
 .superpowers/
 .serena/
 dist-demo/
+
+.artifacts/

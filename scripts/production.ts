@@ -41,7 +41,10 @@ const server = createServer((req, res) => {
   });
 });
 attachSockets(server, runtime);
-server.listen(Number(process.env.APP_PORT ?? 3000), '127.0.0.1');
+server.listen(
+  Number(process.env.APP_PORT ?? 3000),
+  process.env.APP_HOST ?? '127.0.0.1',
+);
 const stop = async () => {
   server.close();
   await runtime.close();

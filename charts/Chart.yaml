@@ -1,0 +1,9 @@
+apiVersion: v2
+name: schreibtisch
+description: A single-user writing application with Hodor authentication and SQLite storage
+type: application
+version: 0.1.0
+appVersion: '0.1.0'
+home: https://github.com/michidk/schreibtisch
+sources:
+  - https://github.com/michidk/schreibtisch

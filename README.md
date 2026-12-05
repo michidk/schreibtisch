@@ -41,7 +41,9 @@ Writing, notes, history, and export work without an AI provider. Configure provi
 
 ### Gateway and storage
 
-The server listens on loopback. Run the gateway in the same host or network namespace, preserve the original host and forwarded protocol, and proxy WebSockets and server-sent events. Document synchronization uses `/collaboration`; ordinary application requests use `/api/`.
+The server listens on loopback by default (`APP_HOST=127.0.0.1`). The container
+uses `APP_HOST=0.0.0.0` to accept published ports; the Helm chart restores loopback
+so only its Hodor sidecar can reach the application. Run the gateway in the same host or network namespace, preserve the original host and forwarded protocol, and proxy WebSockets and server-sent events. Document synchronization uses `/collaboration`; ordinary application requests use `/api/`.
 
 Persist both:
 
@@ -59,6 +61,24 @@ vibepod-preview run schreibtisch -- bun run dev
 ```
 
 Managed previews use VibePod's authentication and do not require a separate app password. VibePod supplies the managed-preview environment flag; standalone deployments use the gateway configuration above.
+
+## Containers and Kubernetes
+
+CI builds and tests the production application, then publishes an AMD64/ARM64
+container image to `ghcr.io/michidk/schreibtisch` using the shared container
+workflow. Main publishes `main`, `latest`, and commit-specific `sha-` tags;
+pull requests build without publishing. CI checks the container with a read-only
+root filesystem, authentication, and a document surviving a container restart.
+
+The [Helm chart](charts/README.md) includes Hodor authentication, persistent SQLite
+and image storage, optional ingress/TLS, and configuration through an existing
+Secret. Use an immutable image digest when deploying. The application stores AI
+provider credentials on the data volume and lets you configure providers in its
+settings.
+
+GitHub Pages is built and deployed independently by `demo-pages.yml`, serving the
+[editable browser demo](https://michidk.github.io/schreibtisch/). Demo edits remain
+in memory and AI actions are unavailable.
 
 ## Writing and synchronization
 
