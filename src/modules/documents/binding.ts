@@ -1,0 +1,35 @@
+import { createSlateEditor } from 'platejs';
+import { BaseYjsPlugin } from '@platejs/yjs';
+import type * as Y from 'yjs';
+import { documentPlugins } from './schema';
+
+export function bindDocument(document: Y.Doc) {
+  const editor = createSlateEditor({
+    plugins: [
+      ...documentPlugins,
+      BaseYjsPlugin.configure({
+        options: {
+          ydoc: document,
+          cursors: undefined,
+          localOrigin: Symbol('editor'),
+        },
+      }),
+    ],
+    skipInitialization: true,
+  });
+  const call = (name: string) => {
+    const fn = Reflect.get(editor, name);
+    if (typeof fn !== 'function')
+      throw new Error(`Missing Yjs binding: ${name}`);
+    Reflect.apply(fn, editor, []);
+  };
+  call('connect');
+  return {
+    editor,
+    flush: () => call('flushLocalChanges'),
+    disconnect: () => {
+      call('disconnect');
+      editor.getOptions(BaseYjsPlugin).awareness?.destroy();
+    },
+  };
+}

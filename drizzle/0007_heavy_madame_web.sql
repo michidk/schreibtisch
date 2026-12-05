@@ -1,0 +1,1 @@
+ALTER TABLE `tags` ADD `allowedKinds` text DEFAULT '["document","note","reference","image","metadata","conversation"]' NOT NULL;
