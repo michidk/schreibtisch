@@ -1,3 +1,4 @@
+import { ApplicationNotice } from '../../platform/notice';
 import { reviewPresets } from '../../modules/documents/document-review';
 import { DocumentTagAccent } from '../../components/document-tag-accent';
 import { AddResource } from './add-resource';
@@ -1011,6 +1012,7 @@ export function WritingApp() {
             </IconButton>
           </div>
         </header>
+        <ApplicationNotice />
         {offline && (
           <div
             className="offline-banner"
@@ -1344,6 +1346,7 @@ function EditableTitle({
           }}
         />
         <IconButton
+          capability="ai"
           className="title-alternatives-button"
           variant="ghost"
           size="icon-sm"

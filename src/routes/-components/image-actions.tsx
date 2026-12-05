@@ -348,9 +348,15 @@ export function ImageActions(props: ImageActionsProps) {
               <DropdownMenuItem onClick={() => begin('crop')}>
                 Edit image
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => begin('prompt')}>
-                Edit image with AI…
-              </DropdownMenuItem>
+              <ActionTooltip
+                capability="ai"
+                label="Edit image with AI"
+                description="Describe how AI should change this image."
+              >
+                <DropdownMenuItem onClick={() => begin('prompt')}>
+                  Edit image with AI…
+                </DropdownMenuItem>
+              </ActionTooltip>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -383,9 +389,15 @@ export function ImageActions(props: ImageActionsProps) {
                 <ContextMenu.Item onClick={() => begin('crop')}>
                   Edit image
                 </ContextMenu.Item>
-                <ContextMenu.Item onClick={() => begin('prompt')}>
-                  Edit image with AI…
-                </ContextMenu.Item>
+                <ActionTooltip
+                  capability="ai"
+                  label="Edit image with AI"
+                  description="Describe how AI should change this image."
+                >
+                  <ContextMenu.Item onClick={() => begin('prompt')}>
+                    Edit image with AI…
+                  </ContextMenu.Item>
+                </ActionTooltip>
               </ContextMenu.Popup>
             </ContextMenu.Positioner>
           </ContextMenu.Portal>
@@ -480,6 +492,7 @@ export function ImageActions(props: ImageActionsProps) {
               Alt text
             </label>
             <ActionTooltip
+              capability="ai"
               label="Generate alt text"
               description="Use AI to describe this image for people who cannot see it."
             >

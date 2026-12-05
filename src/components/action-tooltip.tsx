@@ -3,6 +3,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 type ActionTooltipProps = {
   children: ReactElement;
+  capability?: 'ai';
   label: string;
   description?: string;
   shortcut?: string;

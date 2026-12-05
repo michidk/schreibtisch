@@ -187,7 +187,7 @@ For the implementation rationale, see the [design notes](docs/design.md) and [sy
 ## Browser demo
 
 The GitHub Pages demo is an editable, client-only writing playground. Changes live
-in memory: reloading or resetting restores the sample documents. Export Markdown
+in memory: reloading restores the sample documents. Export Markdown
 before leaving if you want to keep your writing. AI actions remain visible but
 unavailable, with tooltips explaining why.
 
@@ -200,8 +200,12 @@ The static output is `dist-demo/`, configured for `/schreibtisch/` on GitHub Pag
 The `demo-pages.yml` workflow builds pull requests and deploys changes on the
 repository's default branch once GitHub Pages uses GitHub Actions as its source.
 
-The demo has its own HTML entry and Vite configuration in `demo/`. It shares
-editor plugins, formatting, Markdown conversion, and UI components with the app;
-it does not load the server, document synchronization, or persistent browser
-storage. The normal production build does not import the demo entry. A demo
-build check rejects imports of server and synchronization/persistence modules.
+The demo uses the application's actual routes, editor, toolbar, sidebars, settings,
+and styles. Its separate Vite entry replaces server events and editor sessions
+with browser-only adapters at build time. Documents, notes, references, settings,
+and preference changes stay in memory. AI requests are rejected locally.
+
+The production build never imports the demo entry, sample data, or adapters.
+The demo build checks that the real application components are included and
+rejects server runtime and AI provider imports. The shared declarative database
+schema is used only to validate the same API contracts as the production client.

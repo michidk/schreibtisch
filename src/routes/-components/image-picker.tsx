@@ -1,3 +1,5 @@
+import { assetURL } from '../../platform/asset-url';
+import { ActionTooltip } from '../../components/action-tooltip';
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { api, type Document } from '../../lib/api';
@@ -95,20 +97,31 @@ export function ImagePicker({
       )}
       <div className="image-picker-tabs">
         {(['upload', 'existing', 'generate'] as const).map((tab) => (
-          <Button
+          <ActionTooltip
             key={tab}
-            type="button"
-            size="sm"
-            variant={mode === tab ? 'secondary' : 'ghost'}
-            disabled={busy}
-            onClick={() => setMode(tab)}
+            label={
+              tab === 'generate'
+                ? 'Generate image'
+                : tab === 'upload'
+                  ? 'Upload image'
+                  : 'Existing images'
+            }
+            capability={tab === 'generate' ? 'ai' : undefined}
           >
-            {tab === 'upload'
-              ? 'Upload'
-              : tab === 'existing'
-                ? 'Existing images'
-                : 'Generate'}
-          </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={mode === tab ? 'secondary' : 'ghost'}
+              disabled={busy}
+              onClick={() => setMode(tab)}
+            >
+              {tab === 'upload'
+                ? 'Upload'
+                : tab === 'existing'
+                  ? 'Existing images'
+                  : 'Generate'}
+            </Button>
+          </ActionTooltip>
         ))}
       </div>
       {mode === 'upload' && (
@@ -146,15 +159,9 @@ export function ImagePicker({
               key={asset.id}
               title={asset.name}
               aria-label={`Use ${asset.name}`}
-              onClick={() =>
-                onChange({ url: `/api/assets/${asset.id}`, alt: '' })
-              }
+              onClick={() => onChange({ url: assetURL(asset.id), alt: '' })}
             >
-              <img
-                src={`/api/assets/${asset.id}`}
-                alt={asset.name}
-                loading="lazy"
-              />
+              <img src={assetURL(asset.id)} alt={asset.name} loading="lazy" />
             </button>
           ))}
           {!document.assets.length && (

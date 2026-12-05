@@ -283,6 +283,7 @@ export function SelectionActions({
               </ContextMenu.Item>
               <ContextMenu.Separator className="selection-menu-separator" />
               <ActionTooltip
+                capability="ai"
                 label="Add to chat"
                 description="Reference this passage in the side chat so AI can discuss or edit the selection."
                 side="right"
@@ -299,6 +300,7 @@ export function SelectionActions({
                 </ContextMenu.Item>
               </ActionTooltip>
               <ActionTooltip
+                capability="ai"
                 label="Alternative wording…"
                 description="Generate five distinct ways to express this selection, then choose one to apply."
                 side="right"
@@ -314,6 +316,7 @@ export function SelectionActions({
                 </ContextMenu.Item>
               </ActionTooltip>
               <ActionTooltip
+                capability="ai"
                 label="Rewrite…"
                 description="Improve wording, correct grammar, or give your own instructions. Review the changes inline before accepting."
                 side="right"
@@ -351,6 +354,7 @@ export function SelectionActions({
               </Button>
             </ActionTooltip>
             <ActionTooltip
+              capability="ai"
               label="Correct grammar"
               description="Fix spelling, grammar, and punctuation while preserving your wording."
             >

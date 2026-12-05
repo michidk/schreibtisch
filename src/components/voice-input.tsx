@@ -212,6 +212,7 @@ export function VoiceInput({
   return (
     <>
       <IconButton
+        capability="ai"
         aria-label="Dictate text"
         description="Record speech, review the transcript, then insert it. Configure transcription and optional refinement in Global settings."
         disabled={disabled}

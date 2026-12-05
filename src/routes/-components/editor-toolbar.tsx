@@ -112,6 +112,7 @@ export function EditorToolbar({
       <EditorDictation documentId={documentId} disabled={!ready} />
       <DropdownMenu>
         <ActionTooltip
+          capability="ai"
           label="Review document"
           description="Check the whole document and accept or decline each suggested edit inline."
         >
@@ -164,22 +165,27 @@ export function EditorToolbar({
         </ActionTooltip>
         <DropdownMenuContent>
           {selectionCommands.map((command) => (
-            <DropdownMenuItem
+            <ActionTooltip
               key={command.id}
-              disabled={
-                command.id !== 'note' &&
-                !(command.id === 'chat' ? chatAvailable : aiAvailable)
-              }
-              onClick={() => {
-                const range = selection.current?.current;
-                if (range) editor.tf.select(range);
-                onSelectionCommand(command.id);
-                selection.current?.unref();
-                selection.current = null;
-              }}
+              label={command.label}
+              capability={command.id === 'note' ? undefined : 'ai'}
             >
-              {command.label}
-            </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={
+                  command.id !== 'note' &&
+                  !(command.id === 'chat' ? chatAvailable : aiAvailable)
+                }
+                onClick={() => {
+                  const range = selection.current?.current;
+                  if (range) editor.tf.select(range);
+                  onSelectionCommand(command.id);
+                  selection.current?.unref();
+                  selection.current = null;
+                }}
+              >
+                {command.label}
+              </DropdownMenuItem>
+            </ActionTooltip>
           ))}
         </DropdownMenuContent>
       </DropdownMenu>

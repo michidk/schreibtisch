@@ -45,7 +45,6 @@ import {
   prepareClipboardHTML,
   parseImageHTML,
 } from '../../modules/documents/clipboard';
-import { observeSyncConnection } from '../../modules/documents/sync-connection';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Plate,
@@ -71,11 +70,10 @@ import { ImagePlugin } from '@platejs/media/react';
 import { ListPlugin } from '@platejs/list/react';
 import { MarkdownPlugin } from '@platejs/markdown';
 import { YjsPlugin } from '@platejs/yjs/react';
-import { HocuspocusProviderWrapper } from '@platejs/yjs';
+import { openSession, sessionPlugin } from '../../platform/editor-session';
 import { CopilotPlugin } from '@platejs/ai/react';
 import { z } from 'zod';
 import * as Y from 'yjs';
-import { SaveTracker } from '../../modules/documents/save-tracker';
 import { api, noteSchema } from '../../lib/api';
 
 export type EditorHandle = {
@@ -262,7 +260,6 @@ export function Editor({
   > | null>(null);
   const doc = useMemo(() => new Y.Doc(), []);
   const origin = useMemo(() => Symbol('human'), []);
-  const tracker = useMemo(() => new SaveTracker(), []);
   const [ready, setReady] = useState(false);
   const notesRef = useRef(notes);
   notesRef.current = notes;
@@ -329,26 +326,7 @@ export function Editor({
         },
       }),
       MarkdownPlugin,
-      YjsPlugin.configure({
-        options: {
-          ydoc: doc,
-          cursors: undefined,
-          localOrigin: origin,
-          providers: [
-            {
-              type: 'indexeddb',
-              options: { docName: `document:${documentId}:g${generation}` },
-            },
-            {
-              type: 'hocuspocus',
-              options: {
-                name: `document:${documentId}:g${generation}`,
-                url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/collaboration`,
-              },
-            },
-          ],
-        },
-      }),
+      sessionPlugin(doc, origin, documentId, generation),
       writingCopilot({
         endpoint: `/api/documents/${documentId}/completion`,
         enabled: () => callbacks.current.completionAvailable,
@@ -398,144 +376,23 @@ export function Editor({
       return scheduleDispose;
     }
     let disposed = false;
-    let timer: ReturnType<typeof setTimeout>;
-    let provider: HocuspocusProviderWrapper['provider'] | undefined;
-    let stopObserving: (() => void) | undefined;
-    const waiting = new Map<
-      string,
-      {
-        resolve: () => void;
-        reject: (error: Error) => void;
-        timer: ReturnType<typeof setTimeout>;
-      }
-    >();
-    const flush = () =>
-      new Promise<void>((resolve, reject) => {
-        if (!provider || !provider.isSynced || disposed) {
-          reject(
-            new Error('Wait for the document to connect before continuing.'),
-          );
-          return;
-        }
-        const id = tracker.request();
-        let poll: ReturnType<typeof setTimeout> | undefined;
-        const cleanup = () => {
-          clearTimeout(deadline);
-          clearTimeout(poll);
-          waiting.delete(id);
-        };
-        const fail = (error: Error) => {
-          cleanup();
-          reject(error);
-        };
-        const deadline = setTimeout(
-          () => fail(new Error('The server has not confirmed this save.')),
-          10000,
-        );
-        waiting.set(id, {
-          resolve: () => {
-            cleanup();
-            resolve();
-          },
-          reject: fail,
-          timer: deadline,
-        });
-        const check = () => {
-          if (disposed || !provider?.isSynced)
-            return fail(new Error('The document disconnected before saving.'));
-          if (provider.hasUnsyncedChanges) {
-            poll = setTimeout(check, 40);
-            return;
-          }
-          provider.sendStateless(
-            JSON.stringify({ type: 'flush', requestId: id }),
-          );
-        };
-        check();
-      });
-    const saveSoon = () => {
-      clearTimeout(timer);
-      callbacks.current.onStatus('Saving');
-      timer = setTimeout(() => {
-        void flush().catch((error) => {
-          if (disposed) return;
-          callbacks.current.onStatus(
-            provider?.isSynced ? 'Save failed' : 'Offline',
-          );
-          if (provider?.isSynced) callbacks.current.onError(error.message);
-        });
-      }, 600);
-    };
-    const changed = (_update: Uint8Array, transactionOrigin: unknown) => {
-      if (transactionOrigin === origin) {
-        tracker.edit();
-        saveSoon();
-      }
-    };
-    doc.on('update', changed);
-    void editor
-      .getApi(YjsPlugin)
-      .yjs.init({ id: `document:${documentId}:g${generation}` })
+    const session = openSession({
+      editor,
+      doc,
+      origin,
+      documentId,
+      generation,
+      callbacks: {
+        onStatus: (status) => callbacks.current.onStatus(status),
+        onConnectionChange: (connected) =>
+          callbacks.current.onConnectionChange(connected),
+        onError: (message) => callbacks.current.onError(message),
+      },
+    });
+    const flush = session.flush;
+    void session.ready
       .then(() => {
         if (disposed) return;
-        const wrapper = editor
-          .getOptions(YjsPlugin)
-          ._providers.find((p) => p instanceof HocuspocusProviderWrapper);
-        if (!(wrapper instanceof HocuspocusProviderWrapper))
-          throw new Error('Collaboration provider unavailable');
-        provider = wrapper.provider;
-        provider.on('stateless', ({ payload }: { payload: string }) => {
-          const parsed = z
-            .discriminatedUnion('type', [
-              z.object({ type: z.literal('saved'), requestId: z.string() }),
-              z.object({ type: z.literal('save-error'), message: z.string() }),
-            ])
-            .safeParse(
-              (() => {
-                try {
-                  return JSON.parse(payload);
-                } catch {
-                  return null;
-                }
-              })(),
-            );
-          if (!parsed.success) return;
-          if (parsed.data.type === 'save-error') {
-            callbacks.current.onStatus('Save failed');
-            callbacks.current.onError(parsed.data.message);
-            for (const w of waiting.values()) {
-              clearTimeout(w.timer);
-              w.reject(new Error(parsed.data.message));
-            }
-            waiting.clear();
-            return;
-          }
-          tracker.acknowledge(parsed.data.requestId);
-          const w = waiting.get(parsed.data.requestId);
-          if (w) {
-            clearTimeout(w.timer);
-            w.resolve();
-            waiting.delete(parsed.data.requestId);
-          }
-          callbacks.current.onStatus(tracker.saved ? 'Saved' : 'Saving');
-        });
-        stopObserving = observeSyncConnection(provider, {
-          ready: () => {
-            callbacks.current.onConnectionChange(true);
-            saveSoon();
-          },
-          connecting: () => callbacks.current.onStatus('Connecting'),
-          disconnected: () => {
-            callbacks.current.onConnectionChange(false);
-            clearTimeout(timer);
-            tracker.reconnect();
-            for (const wait of waiting.values())
-              wait.reject(
-                new Error('The document disconnected before saving.'),
-              );
-            callbacks.current.onStatus('Offline');
-          },
-        });
         flushDocument.current = flush;
         setReady(true);
         callbacks.current.onReady({
@@ -646,22 +503,13 @@ export function Editor({
       dispose: () => {
         commandRange.current?.unref();
         commandRange.current = null;
-        disposed = true;
-        clearTimeout(timer);
-        stopObserving?.();
         editor.getApi(CopilotPlugin).copilot.stop();
-        for (const w of waiting.values()) {
-          clearTimeout(w.timer);
-          w.reject(new Error('Editor closed'));
-        }
-        doc.off('update', changed);
-        editor.getApi(YjsPlugin).yjs.destroy();
-        editor.getOptions(YjsPlugin).awareness?.destroy();
-        doc.destroy();
+        disposed = true;
+        session.dispose();
       },
     };
     return scheduleDispose;
-  }, [doc, documentId, editor, generation, origin, tracker]);
+  }, [doc, documentId, editor, generation, origin]);
   const [linkPassage, setLinkPassage] =
     useState<ReturnType<typeof captureLink>>(null);
   useEffect(

@@ -47,6 +47,7 @@ export function KnowledgePane({ documentId }: { documentId: string }) {
       <div className="knowledge-heading">
         <h2>Knowledge & terms</h2>
         <IconButton
+          capability="ai"
           aria-label="Refresh document knowledge"
           description="Summarize the saved article, notes, and references and detect distinctive terms. Uses your Document knowledge model."
           disabled={busy || query.data?.status === 'running'}

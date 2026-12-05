@@ -55,6 +55,7 @@ export function DocumentMenu({
           <ContextMenu.Positioner className="z-50">
             <ContextMenu.Popup className="selection-menu">
               <ActionTooltip
+                capability="ai"
                 label="Learn writing style…"
                 description="Analyze this document and create or update the project writing style."
                 side="right"

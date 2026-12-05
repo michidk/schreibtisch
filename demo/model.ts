@@ -10,18 +10,6 @@ export type DemoDocument = {
 };
 export const unavailableMessage =
   'This AI feature cannot be used in demo mode. Run the self-hosted app to connect an AI provider.';
-export const aiActions = [
-  'Ask AI',
-  'Rewrite selection',
-  'Alternative wording',
-  'Correct grammar',
-  'Review document',
-  'Autocomplete',
-  'Generate titles',
-  'Generate image',
-  'Learn writing style',
-  'Voice input',
-] as const;
 export function newDocument(
   title = 'Untitled document',
   markdown = '',

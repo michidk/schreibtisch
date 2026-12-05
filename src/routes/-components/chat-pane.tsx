@@ -368,6 +368,7 @@ export function Chat({
             </IconButton>
           ))}
           <IconButton
+            capability="ai"
             size="icon-sm"
             aria-label="Send message"
             disabled={!aiAvailable || !text.trim() || sending || creating}

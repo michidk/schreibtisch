@@ -49,6 +49,7 @@ export function InstructionGenerator({
   return (
     <>
       <ActionTooltip
+        capability="ai"
         label={title}
         description="Describe what you want, then review and apply the generated text. Save the setting when ready."
       >

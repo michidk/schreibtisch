@@ -9,6 +9,7 @@ type IconButtonProps = Omit<
   'aria-label': string;
   size?: 'icon' | 'icon-xs' | 'icon-sm' | 'icon-lg';
   description?: string;
+  capability?: 'ai';
   shortcut?: string;
 };
 
@@ -17,6 +18,7 @@ export function IconButton({
   'aria-label': label,
   title,
   description,
+  capability,
   shortcut,
   size = 'icon-sm',
   variant = 'ghost',
@@ -26,6 +28,7 @@ export function IconButton({
     <ActionTooltip
       label={title || label}
       description={description}
+      capability={capability}
       shortcut={shortcut}
     >
       <Button
