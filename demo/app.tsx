@@ -24,7 +24,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../src/components/ui/dialog';
-import { Markdown, MarkdownEditor } from '../src/components/markdown';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { Textarea } from '../src/components/ui/textarea';
 import { CommandPalette } from '../src/components/command-palette';
 import { useCommandShortcut } from '../src/lib/use-command-shortcut';
 import { documentStatistics } from '../src/modules/documents/statistics';
@@ -255,7 +257,11 @@ export function DemoApp() {
                 {current.notes.map((item) => (
                   <article className="demo-note" key={item.id}>
                     {item.quote && <blockquote>{item.quote}</blockquote>}
-                    <Markdown>{item.text}</Markdown>
+                    <div className="markdown-content">
+                      <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml>
+                        {item.text}
+                      </ReactMarkdown>
+                    </div>
                     <IconButton
                       size="icon-xs"
                       aria-label="Delete note"
@@ -286,12 +292,15 @@ export function DemoApp() {
               <DialogTitle>New note</DialogTitle>
             </DialogHeader>
             {note?.quote && <blockquote>{note.quote}</blockquote>}
-            <MarkdownEditor
+            <Textarea
               aria-label="Note text"
               value={note?.text ?? ''}
               autoFocus
-              onChange={(text) =>
-                setNote((current) => current && { ...current, text })
+              onChange={(event) =>
+                setNote(
+                  (current) =>
+                    current && { ...current, text: event.target.value },
+                )
               }
             />
             <div className="dialog-actions">
