@@ -33,7 +33,9 @@ import {
   resolveNoteImage,
   isImageNoteAnchor,
 } from '../../modules/documents/note-anchor';
-import { Markdown, MarkdownEditor } from '../../components/markdown';
+import { MarkdownEditor } from '../../components/markdown';
+import { ActionTooltip } from '../../components/action-tooltip';
+import { useNoteBuffer } from './use-note-buffer';
 import { Button } from '../../components/ui/button';
 import { AnnotationMargin, type MarginAnnotation } from './annotation-margin';
 
@@ -70,7 +72,6 @@ export function AnnotatedContent({
   onCancelDraft,
   onSaved,
   flush,
-  onEditNote,
   review,
   reviews = [],
   children,
@@ -83,7 +84,6 @@ export function AnnotatedContent({
   onCancelDraft: () => void;
   onSaved: () => void;
   flush: () => Promise<void>;
-  onEditNote: (id: string) => void;
   review: MarginAnnotation | null;
   reviews?: MarginAnnotation[];
   children: (notes: AnchoredNote[]) => ReactNode;
@@ -161,42 +161,23 @@ export function AnnotatedContent({
       id: note.id,
       range,
       element,
+      actions: (
+        <div className="annotation-toolbar-row">
+          <TagPicker
+            documentId={documentId}
+            target={{ kind: 'note', id: note.id }}
+          />
+          <NoteActions note={note} onChanged={onSaved} />
+        </div>
+      ),
       content: (
-        <>
-          <button
-            className="annotation-heading"
-            onClick={() => {
-              if (range) {
-                editor.tf.select(range);
-                editor.tf.focus();
-              }
-            }}
-            disabled={!range}
-          >
-            {note.title}
-          </button>
-          <blockquote>
-            {note.anchor && isImageNoteAnchor(note.anchor) && 'Image: '}
-            {note.anchor?.text}
-          </blockquote>
-          {!range && (
-            <p className="pane-hint">
-              Attached text or image removed or from an earlier version
-            </p>
-          )}
-          <Markdown>{note.body || 'Empty note'}</Markdown>
-          <div className="annotation-footer">
-            <TagPicker
-              documentId={documentId}
-              target={{ kind: 'note', id: note.id }}
-            />
-            <NoteActions
-              note={note}
-              onEdit={() => onEditNote(note.id)}
-              onChanged={onSaved}
-            />
-          </div>
-        </>
+        <AnnotationNote
+          key={note.id}
+          note={note}
+          range={range}
+          editor={editor}
+          invalidate={onSaved}
+        />
       ),
     }),
   );
@@ -236,6 +217,70 @@ export function AnnotatedContent({
         onDismiss={() => setActiveId(null)}
       />
     </div>
+  );
+}
+
+function AnnotationNote({
+  note,
+  range,
+  editor,
+  invalidate,
+}: {
+  note: Note;
+  range: TRange | null;
+  editor: SlateEditor;
+  invalidate: () => void;
+}) {
+  const { buffer, change, busy, status } = useNoteBuffer(
+    note.documentId,
+    note.id,
+    note,
+    invalidate,
+  );
+  return (
+    <>
+      <input
+        className="note-title annotation-title"
+        aria-label="Note title"
+        placeholder={new Date(note.createdAt).toLocaleDateString()}
+        value={buffer.title}
+        onChange={(event) => change({ ...buffer, title: event.target.value })}
+        maxLength={300}
+      />
+      <ActionTooltip
+        label="Go to passage"
+        description="Select the annotated text in the document."
+      >
+        <button
+          type="button"
+          className="note-excerpt"
+          disabled={!range}
+          onClick={() => {
+            if (!range) return;
+            editor.tf.select(range);
+            editor.tf.focus();
+          }}
+        >
+          {note.anchor && isImageNoteAnchor(note.anchor) && 'Image: '}
+          {note.anchor?.text}
+        </button>
+      </ActionTooltip>
+      {!range && (
+        <p className="pane-hint">
+          Attached text or image removed or from an earlier version
+        </p>
+      )}
+      <MarkdownEditor
+        documentId={note.documentId}
+        aria-label="Note text"
+        placeholder="Take a note…"
+        value={buffer.body}
+        onChange={(body) => change({ ...buffer, body })}
+        maxLength={80000}
+      />
+      {status}
+      {busy && <p className="pane-hint">Saving…</p>}
+    </>
   );
 }
 

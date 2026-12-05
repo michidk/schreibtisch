@@ -17,6 +17,8 @@ export type MarginAnnotation = {
   id: string;
   range: TRange | null;
   element?: () => HTMLElement | undefined;
+  /** Controls shown above the content: in the popover heading or at the top of a margin card. */
+  actions?: ReactNode;
   content: ReactNode;
 };
 
@@ -138,7 +140,7 @@ export function AnnotationMargin({
               finalFocus={false}
             >
               <div className="annotation-popover-heading">
-                <span>Annotation</span>
+                {active?.actions ?? <span>Annotation</span>}
                 <IconButton
                   aria-label="Close annotation"
                   description="Dismiss this popover. The note stays attached to its passage."
@@ -182,6 +184,9 @@ export function AnnotationMargin({
           className="annotation-card"
           style={{ top: positions[item.id] ?? 0 }}
         >
+          {item.actions && (
+            <div className="annotation-toolbar">{item.actions}</div>
+          )}
           {item.content}
         </section>
       ))}

@@ -2507,6 +2507,42 @@ pre,
   border: 0;
   box-shadow: none;
 }
+.annotation-toolbar {
+  margin: -6px -6px 6px 0;
+}
+.annotation-toolbar-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+  color: var(--foreground);
+}
+.annotation-toolbar-row .tag-picker {
+  margin-block: 0;
+}
+.annotation-popover-heading {
+  gap: 4px;
+}
+.annotation-title {
+  margin-bottom: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.annotation-card button.note-excerpt {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+.annotation-card button.note-excerpt:disabled {
+  cursor: default;
+}
+@media (pointer: coarse) {
+  .annotation-title {
+    font-size: 16px;
+  }
+}
 
 /* Action help uses the same surfaces and type as menus and annotation popovers. */
 .action-tooltip {

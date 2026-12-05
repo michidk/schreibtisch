@@ -234,7 +234,6 @@ export function Editor({
   notes,
   onNotesChanged,
   onAnnotationOpen,
-  onEditNote,
   onStatus,
   onConnectionChange,
   onError,
@@ -250,7 +249,6 @@ export function Editor({
   notes: Note[];
   onNotesChanged: () => void;
   onAnnotationOpen: () => void;
-  onEditNote: (id: string) => void;
   onStatus: (status: string) => void;
   onConnectionChange: (connected: boolean) => void;
   onError: (message: string) => void;
@@ -801,7 +799,6 @@ export function Editor({
                 onCancelDraft={() => setNoteDraft(null)}
                 onSaved={onNotesChanged}
                 flush={() => flushDocument.current()}
-                onEditNote={onEditNote}
                 review={review}
                 reviews={documentReview.annotations}
               >

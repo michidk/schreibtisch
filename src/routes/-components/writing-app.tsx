@@ -159,7 +159,6 @@ export function WritingApp() {
     [status, setStatus] = useState('Connecting'),
     [error, setError] = useState('');
   const editor = useRef<EditorHandle | null>(null);
-  const [focusedNote, setFocusedNote] = useState<string | null>(null);
   const [chatPassages, setChatPassages] = useState<ChatPassage[]>([]);
   const projectIndex = useQuery({
     queryKey: ['project-index'],
@@ -988,12 +987,6 @@ export function WritingApp() {
                 onAnnotationOpen={() => {
                   if (zen) exitZen();
                 }}
-                onEditNote={(noteId) => {
-                  setFocusedNote(noteId);
-                  setRight(true);
-                  setTab('Notes');
-                  if (zen) exitZen();
-                }}
                 onAddToChat={(passage) => {
                   setChatPassages((current) =>
                     [
@@ -1073,7 +1066,6 @@ export function WritingApp() {
               setHistoryVersion(versionId);
               setHistory(true);
             }}
-            focusedNote={focusedNote}
             onAttachNote={(noteId) =>
               void run(async () => {
                 if (!editor.current)
@@ -1307,7 +1299,6 @@ function Context({
   resources,
   onAddResource,
   onRevealResource,
-  focusedNote,
   onExpandHistory,
   onAttachNote,
   onRevealNote,
@@ -1325,7 +1316,6 @@ function Context({
   onAddResource: (kind: 'Links' | 'Images') => void;
   onRevealResource: (path: number[], image: boolean) => void;
   onExpandHistory: (versionId: string | null) => void;
-  focusedNote: string | null;
   onAttachNote: (id: string) => void;
   onRevealNote: (id: string) => void;
   patch: (
@@ -1371,7 +1361,6 @@ function Context({
         key={document.id}
         documentId={document.id}
         notes={document.notes}
-        focusedNote={focusedNote}
         onAttachNote={onAttachNote}
         onRevealNote={onRevealNote}
         invalidate={invalidate}
