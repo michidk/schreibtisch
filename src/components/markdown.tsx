@@ -45,7 +45,7 @@ export function MarkdownEditor({
   const input = useRef<HTMLTextAreaElement>(null);
   return (
     <div
-      className={`markdown-editor${documentId || actions ? ' has-toolbar' : ''}`}
+      className={`markdown-editor${documentId || actions ? ' has-toolbar' : ''}${actions ? '' : ' voice-only'}`}
     >
       <Textarea
         {...props}

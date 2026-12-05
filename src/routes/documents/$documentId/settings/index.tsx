@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, X } from 'lucide-react';
 import { api, documentDetailSchema, okSchema } from '../../../../lib/api';
 import { useServerUpdates } from '../../../../lib/use-server-updates';
-import { useCommandShortcut } from '../../../../lib/use-command-shortcut';
+import { useCommandShortcuts } from '../../../../lib/use-command-shortcut';
 import {
   CommandPalette,
   type AppCommand,
@@ -44,7 +44,6 @@ function DocumentSettingsPage() {
   const [command, setCommand] = useState(false);
   const [error, setError] = useState('');
   useServerUpdates();
-  useCommandShortcut(() => setCommand((value) => !value));
   const query = useQuery({
     queryKey: ['document', documentId],
     queryFn: () => api(`/api/documents/${documentId}`, documentDetailSchema),
@@ -92,13 +91,13 @@ function DocumentSettingsPage() {
       },
     },
     ...documentSettingsSections.map((item) => ({
-      id: item,
+      id: `document-settings-${item}`,
       label: `Document settings: ${item.toLowerCase()}`,
       group: 'Settings',
       run: () => select(item),
     })),
     {
-      id: 'global-settings',
+      id: 'settings',
       label: 'Open global settings',
       group: 'Navigation',
       run: () => {
@@ -121,6 +120,9 @@ function DocumentSettingsPage() {
         ]
       : []),
   ];
+  const shortcuts = useCommandShortcuts(commands, () =>
+    setCommand((value) => !value),
+  );
   return (
     <main className="document-settings-page">
       <header className="document-settings-page-header">
@@ -236,6 +238,7 @@ function DocumentSettingsPage() {
         open={command}
         onOpenChange={setCommand}
         commands={commands}
+        shortcuts={shortcuts}
       />
     </main>
   );

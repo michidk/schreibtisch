@@ -35,3 +35,13 @@ export const footerSettingsSchema = z.object({
   value: footerItemsSchema,
   revision: z.number().int().positive(),
 });
+
+/** Only the user's changes are stored; `null` removes a default shortcut. */
+export const shortcutOverridesSchema = z
+  .record(z.string().min(1).max(100), z.string().min(1).max(60).nullable())
+  .refine((value) => Object.keys(value).length <= 300, 'Too many shortcuts');
+export const shortcutSettingsSchema = z.object({
+  value: shortcutOverridesSchema,
+  revision: z.number().int().positive(),
+});
+export type ShortcutOverrides = z.infer<typeof shortcutOverridesSchema>;

@@ -3,7 +3,7 @@ import { ResponsivePanel } from '../../components/responsive-panel';
 import { IconButton } from '../../components/icon-button';
 import { ScrollArea } from '../../components/ui/scroll-area';
 import { useServerUpdates } from '../../lib/use-server-updates';
-import { useCommandShortcut } from '../../lib/use-command-shortcut';
+import { useCommandShortcuts } from '../../lib/use-command-shortcut';
 import {
   CommandPalette,
   type AppCommand,
@@ -44,7 +44,6 @@ export function SettingsLayout({
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
   useServerUpdates();
-  useCommandShortcut(() => setCommand((value) => !value));
   const commands: AppCommand[] = [
     {
       id: 'writing',
@@ -79,7 +78,8 @@ export function SettingsLayout({
     ).flatMap<AppCommand>((project) => [
       {
         id: `project-${project.id}`,
-        label: `${project.name} settings`,
+        label: 'Project settings',
+        subject: project.name,
         group: 'Projects',
         run: () =>
           void navigate({
@@ -89,7 +89,8 @@ export function SettingsLayout({
       },
       {
         id: `new-${project.id}`,
-        label: `New document in ${project.name}`,
+        label: 'New document in',
+        subject: project.name,
         group: 'Projects',
         run: () => {
           void api('/api/documents', listDocumentSchema, {
@@ -121,12 +122,16 @@ export function SettingsLayout({
       },
     })),
   ];
+  const shortcuts = useCommandShortcuts(commands, () =>
+    setCommand((value) => !value),
+  );
   return (
     <main className="settings-layout">
       <CommandPalette
         open={command}
         onOpenChange={setCommand}
         commands={commands}
+        shortcuts={shortcuts}
       />
       <header className="settings-mobile-header">
         <Link to="/" aria-label="Back to writing">
@@ -253,7 +258,11 @@ export function SettingsLayout({
           )}
         </ScrollArea>
       </ResponsiveSettingsNavigation>
-      <ScrollArea className="settings-content" render={<section />}>
+      <ScrollArea
+        className="settings-content"
+        contentClassName="settings-content-body"
+        render={<section />}
+      >
         <header>
           <h1>{title}</h1>
         </header>

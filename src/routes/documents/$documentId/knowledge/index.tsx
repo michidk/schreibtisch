@@ -1,6 +1,9 @@
 import { useState } from 'react';
-import { CommandPalette } from '../../../../components/command-palette';
-import { useCommandShortcut } from '../../../../lib/use-command-shortcut';
+import {
+  CommandPalette,
+  type AppCommand,
+} from '../../../../components/command-palette';
+import { useCommandShortcuts } from '../../../../lib/use-command-shortcut';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
@@ -23,7 +26,6 @@ function DocumentKnowledgePage() {
   const client = useQueryClient();
   const [command, setCommand] = useState(false);
   const [error, setError] = useState('');
-  useCommandShortcut(() => setCommand((value) => !value));
   const rememberDocument = () => {
     try {
       localStorage.setItem('schreibtisch.document', documentId);
@@ -33,6 +35,53 @@ function DocumentKnowledgePage() {
     queryKey: ['document', documentId],
     queryFn: () => api(`/api/documents/${documentId}`, documentDetailSchema),
   });
+  const commands: AppCommand[] = [
+    {
+      id: 'back-document',
+      label: 'Back to document',
+      group: 'Navigation',
+      run: () => {
+        rememberDocument();
+        void navigate({ to: '/' });
+      },
+    },
+    {
+      id: 'settings',
+      label: 'Open global settings',
+      group: 'Navigation',
+      run: () => {
+        void navigate({ to: '/settings' });
+      },
+    },
+    {
+      id: 'refresh-knowledge',
+      label: 'Refresh document knowledge',
+      group: 'Knowledge',
+      disabled: !query.data || query.data.archived,
+      run: () => {
+        setError('');
+        void api(`/api/documents/${documentId}/knowledge`, okSchema, {
+          method: 'POST',
+          body: {},
+        })
+          .then(() =>
+            client.invalidateQueries({
+              queryKey: ['knowledge', documentId],
+            }),
+          )
+          .catch((error) =>
+            setError(
+              error instanceof Error
+                ? error.message
+                : 'Could not refresh knowledge',
+            ),
+          );
+      },
+    },
+  ];
+  const shortcuts = useCommandShortcuts(commands, () =>
+    setCommand((value) => !value),
+  );
   return (
     <main className="document-knowledge-page">
       <header className="document-knowledge-header">
@@ -84,50 +133,8 @@ function DocumentKnowledgePage() {
       <CommandPalette
         open={command}
         onOpenChange={setCommand}
-        commands={[
-          {
-            id: 'back-document',
-            label: 'Back to document',
-            group: 'Navigation',
-            run: () => {
-              rememberDocument();
-              void navigate({ to: '/' });
-            },
-          },
-          {
-            id: 'global-settings',
-            label: 'Open global settings',
-            group: 'Navigation',
-            run: () => {
-              void navigate({ to: '/settings' });
-            },
-          },
-          {
-            id: 'refresh-knowledge',
-            label: 'Refresh document knowledge',
-            group: 'Knowledge',
-            disabled: !query.data || query.data.archived,
-            run: () => {
-              setError('');
-              void api(`/api/documents/${documentId}/knowledge`, okSchema, {
-                method: 'POST',
-                body: {},
-              })
-                .then(() =>
-                  client.invalidateQueries({
-                    queryKey: ['knowledge', documentId],
-                  }),
-                )
-                .catch((error) =>
-                  setError(
-                    error instanceof Error
-                      ? error.message
-                      : 'Could not refresh knowledge',
-                  ),
-                );
-            },
-          },
-        ]}
+        commands={commands}
+        shortcuts={shortcuts}
       />
     </main>
   );

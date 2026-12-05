@@ -5,7 +5,10 @@ import {
   defaultFooterItems,
   footerItemsSchema,
   footerSettingsSchema,
+  shortcutOverridesSchema,
+  shortcutSettingsSchema,
 } from '../modules/settings/schema';
+import type { z } from 'zod';
 import { aiSettingsSchema } from '../modules/settings/schema';
 import { AppError } from './store';
 
@@ -70,40 +73,78 @@ export function writingGuidance(store: Store, documentId: string) {
   });
 }
 
-export function readFooterSettings(store: Store) {
+/** A JSON setting stored under one key with a revision for conflict detection. */
+function readJSONSetting<T>(
+  store: Store,
+  key: string,
+  schema: z.ZodType<T>,
+  fallback: T,
+) {
   const row = store.db
     .select()
     .from(settings)
-    .where(eq(settings.key, 'footer'))
+    .where(eq(settings.key, key))
     .get();
-  return footerSettingsSchema.parse({
-    value: row
-      ? footerItemsSchema.parse(JSON.parse(row.value))
-      : defaultFooterItems,
+  return {
+    value: row ? schema.parse(JSON.parse(row.value)) : fallback,
     revision: row?.revision ?? 1,
-  });
+  };
 }
-export function saveFooterSettings(
+function saveJSONSetting<T>(
+  store: Store,
+  key: string,
+  current: { value: T; revision: number },
+  input: { value: T; revision: number },
+  conflict: string,
+) {
+  if (current.revision !== input.revision) throw new AppError(409, conflict);
+  const saved = { value: input.value, revision: input.revision + 1 };
+  store.db
+    .insert(settings)
+    .values({
+      key,
+      value: JSON.stringify(saved.value),
+      revision: saved.revision,
+    })
+    .onConflictDoUpdate({
+      target: settings.key,
+      set: { value: JSON.stringify(saved.value), revision: saved.revision },
+    })
+    .run();
+  return saved;
+}
+
+export const readFooterSettings = (store: Store) =>
+  footerSettingsSchema.parse(
+    readJSONSetting(store, 'footer', footerItemsSchema, defaultFooterItems),
+  );
+export const saveFooterSettings = (
   store: Store,
   input: ReturnType<typeof readFooterSettings>,
-) {
-  return store.db.transaction(() => {
-    const current = readFooterSettings(store);
-    if (current.revision !== input.revision)
-      throw new AppError(409, 'Footer settings changed elsewhere. Try again.');
-    const saved = { value: input.value, revision: input.revision + 1 };
-    store.db
-      .insert(settings)
-      .values({
-        key: 'footer',
-        value: JSON.stringify(saved.value),
-        revision: saved.revision,
-      })
-      .onConflictDoUpdate({
-        target: settings.key,
-        set: { value: JSON.stringify(saved.value), revision: saved.revision },
-      })
-      .run();
-    return saved;
-  });
-}
+) =>
+  store.db.transaction(() =>
+    saveJSONSetting(
+      store,
+      'footer',
+      readFooterSettings(store),
+      input,
+      'Footer settings changed elsewhere. Try again.',
+    ),
+  );
+export const readShortcutSettings = (store: Store) =>
+  shortcutSettingsSchema.parse(
+    readJSONSetting(store, 'shortcuts', shortcutOverridesSchema, {}),
+  );
+export const saveShortcutSettings = (
+  store: Store,
+  input: ReturnType<typeof readShortcutSettings>,
+) =>
+  store.db.transaction(() =>
+    saveJSONSetting(
+      store,
+      'shortcuts',
+      readShortcutSettings(store),
+      input,
+      'Shortcuts changed elsewhere. Try again.',
+    ),
+  );

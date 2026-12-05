@@ -61,6 +61,9 @@ import {
 import {
   BasicBlocksPlugin,
   BasicMarksPlugin,
+  BoldPlugin,
+  ItalicPlugin,
+  UnderlinePlugin,
 } from '@platejs/basic-nodes/react';
 import { LinkPlugin } from '@platejs/link/react';
 import { CodeBlockPlugin } from '@platejs/code-block/react';
@@ -299,7 +302,10 @@ export function Editor({
   const editor = usePlateEditor({
     plugins: [
       BasicBlocksPlugin,
-      BasicMarksPlugin,
+      // Mark shortcuts come from the user's shortcut settings instead.
+      BasicMarksPlugin.extendPlugin(BoldPlugin, { shortcuts: { toggle: null } })
+        .extendPlugin(ItalicPlugin, { shortcuts: { toggle: null } })
+        .extendPlugin(UnderlinePlugin, { shortcuts: { toggle: null } }),
       LinkPlugin,
       ListPlugin,
       CodeBlockPlugin,

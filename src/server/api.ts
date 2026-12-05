@@ -63,10 +63,13 @@ import {
   readAISettings,
   readFooterSettings,
   saveFooterSettings,
+  readShortcutSettings,
+  saveShortcutSettings,
 } from './settings';
 import {
   aiSettingsSchema,
   footerSettingsSchema,
+  shortcutSettingsSchema,
 } from '../modules/settings/schema';
 import { createAI } from './ai';
 import * as schema from './db/schema';
@@ -271,6 +274,16 @@ export function createRuntime(databasePath?: string) {
             saveProviderConfiguration(
               store,
               saveAIConfigurationSchema.parse(await request.json()),
+            ),
+          );
+      }
+      if (url.pathname === '/api/settings/shortcuts') {
+        if (request.method === 'GET') return json(readShortcutSettings(store));
+        if (request.method === 'PUT')
+          return json(
+            saveShortcutSettings(
+              store,
+              shortcutSettingsSchema.parse(await request.json()),
             ),
           );
       }

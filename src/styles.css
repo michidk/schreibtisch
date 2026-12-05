@@ -111,6 +111,14 @@ select:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 3px;
 }
+/* shadcn buttons draw their own focus ring; the global outline would make buttons and button-styled links differ. */
+[data-slot='button']:focus-visible {
+  outline: none;
+}
+/* The palette's search field is always focused; its divider marks it instead of an outline. */
+[data-slot='command-input']:focus-visible {
+  outline: none;
+}
 button {
   transition:
     background 0.12s,
@@ -171,20 +179,97 @@ button:hover {
   text-align: left;
   font-size: 12px;
 }
+.search-button {
+  container-type: inline-size;
+}
+.search-button-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .search-button kbd {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--background);
+  color: var(--muted-foreground);
   font-family: inherit;
   font-size: 10px;
-  margin-left: auto;
-  color: var(--muted-foreground);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+/* Narrow sidebars drop the second word instead of wrapping. */
+@container (max-width: 180px) {
+  .search-button-extra {
+    display: none;
+  }
 }
 .sidebar-label {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 10px;
-  letter-spacing: 1.2px;
+  font-size: 11px;
+  font-weight: 500;
   color: var(--muted-foreground);
-  padding: 28px 7px 8px;
+  padding: 20px 4px 4px 9px;
+}
+.project-group + .project-group {
+  margin-top: 4px;
+}
+.project-heading {
+  gap: 2px;
+}
+.project-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 5px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+.project-toggle:hover {
+  background: var(--border);
+}
+.project-toggle .project-name {
+  color: inherit;
+  font-size: inherit;
+  padding: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.project-chevron {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  transform: rotate(90deg);
+  transition: transform 0.15s;
+}
+.project-group[data-collapsed] .project-chevron {
+  transform: none;
+}
+/* Documents line up with their project's name, below the chevron. */
+.project-group .document-item {
+  padding-left: 25px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .project-chevron {
+    transition: none;
+  }
+}
+@media (pointer: coarse) {
+  .project-toggle {
+    min-height: 44px;
+  }
 }
 .document-list {
   overflow: auto;
@@ -950,6 +1035,7 @@ button:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.project-heading > a,
 .project-heading > button {
   color: var(--muted-foreground);
 }
@@ -1053,6 +1139,9 @@ button:hover {
   flex: 1;
   min-width: 0;
   max-width: 860px;
+}
+/* Padding sits inside the scrolled content so the viewport reaches the edges and nothing is clipped. */
+.settings-content-body {
   padding: 48px 56px 80px;
 }
 .settings-content h1 {
@@ -1129,7 +1218,7 @@ button:hover {
   .settings-back {
     margin-bottom: 20px;
   }
-  .settings-content {
+  .settings-content-body {
     padding: 28px 20px;
   }
 }
@@ -1677,49 +1766,12 @@ button:hover {
   margin: 8px 0 0;
 }
 
-.command-dialog {
-  width: min(620px, calc(100vw - 32px));
-  max-width: 620px;
-}
-.command-dialog [cmdk-input] {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--background);
-  outline: none;
-}
-.command-dialog [cmdk-input]:focus {
-  border-color: var(--ring);
-}
-.command-dialog [cmdk-list] {
-  max-height: min(60dvh, 500px);
-  overflow-y: auto;
-  margin-top: 10px;
-}
-.command-dialog [cmdk-group-heading] {
-  padding: 12px 10px 6px;
-  font-size: 11px;
-  font-weight: 600;
+.shortcut-key kbd {
+  flex-shrink: 0;
+  font-family: inherit;
+  font-size: 12px;
   color: var(--muted-foreground);
-}
-.command-dialog [cmdk-item] {
-  padding: 9px 10px;
-  border-radius: 5px;
-  cursor: pointer;
-  font-size: 14px;
-}
-.command-dialog [cmdk-item][data-selected='true'] {
-  background: var(--accent);
-  color: var(--accent-foreground);
-}
-.command-dialog [cmdk-item][data-disabled='true'] {
-  opacity: 0.4;
-  cursor: default;
-}
-.command-dialog [cmdk-empty] {
-  padding: 24px 12px;
-  color: var(--muted-foreground);
+  white-space: nowrap;
 }
 
 /* Loading placeholders use the same title, toolbar, document and footer layout. */
@@ -2525,10 +2577,8 @@ pre,
 .annotation-popover-heading {
   gap: 4px;
 }
-.annotation-title {
-  margin-bottom: 0;
-  font-size: 14px;
-  font-weight: 600;
+.note-view[data-editable] {
+  cursor: text;
 }
 .annotation-card button.note-excerpt {
   display: block;
@@ -2537,11 +2587,6 @@ pre,
 }
 .annotation-card button.note-excerpt:disabled {
   cursor: default;
-}
-@media (pointer: coarse) {
-  .annotation-title {
-    font-size: 16px;
-  }
 }
 
 /* Action help uses the same surfaces and type as menus and annotation popovers. */
@@ -2597,6 +2642,7 @@ pre,
   min-width: 0;
   padding-right: 4px;
 }
+.project-heading > a,
 .project-heading > button {
   flex-shrink: 0;
 }
@@ -2730,8 +2776,10 @@ pre,
   .settings-content {
     width: 100%;
     max-width: none;
-    padding: 24px 20px max(40px, env(safe-area-inset-bottom));
     min-height: 0;
+  }
+  .settings-content-body {
+    padding: 24px 20px max(40px, env(safe-area-inset-bottom));
   }
   .settings-section {
     min-width: 0;
@@ -3562,6 +3610,27 @@ pre,
 .markdown-editor-actions .tag-picker {
   margin: 0;
 }
+/* Without other actions the mic floats inside the text box instead of a separate bar. */
+.markdown-editor.has-toolbar.voice-only {
+  position: relative;
+}
+.markdown-editor.voice-only .markdown-editor-toolbar {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 0;
+  border: 0;
+}
+.markdown-editor.has-toolbar.voice-only textarea {
+  padding-right: 44px;
+  padding-bottom: 12px;
+  resize: none;
+}
+@media (pointer: coarse) {
+  .markdown-editor.has-toolbar.voice-only textarea {
+    padding-right: 56px;
+  }
+}
 .markdown-editor-toolbar .markdown-voice {
   flex-shrink: 0;
   align-self: flex-end;
@@ -3952,5 +4021,55 @@ pre,
   }
   .document-settings-page-header {
     padding-bottom: 14px;
+  }
+}
+
+.shortcut-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+.shortcut-toolbar input {
+  flex: 1;
+  min-width: 0;
+}
+.shortcut-group h3 {
+  margin: 20px 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+.shortcut-label {
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.shortcut-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+.shortcut-key {
+  min-width: 96px;
+  justify-content: center;
+}
+.shortcut-unset {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+@media (pointer: coarse) {
+  .shortcut-key {
+    min-height: 44px;
   }
 }

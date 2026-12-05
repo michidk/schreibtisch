@@ -35,7 +35,9 @@ import {
 } from '../../components/writing-skeleton';
 import { Chat } from './chat-pane';
 import { useServerUpdates } from '../../lib/use-server-updates';
-import { useCommandShortcut } from '../../lib/use-command-shortcut';
+import { useCommandShortcuts } from '../../lib/use-command-shortcut';
+import { shortcutActions } from '../../modules/settings/shortcuts';
+import { useFormatForDisplay, type Hotkey } from '@tanstack/react-hotkeys';
 import {
   VersionHistory,
   HistoryPane,
@@ -72,6 +74,7 @@ import {
   Archive,
   MoreHorizontal,
   Settings2,
+  ChevronRight,
   FolderPlus,
   FolderArchive,
   Maximize,
@@ -192,6 +195,27 @@ export function WritingApp() {
   const activeProjects =
     projectIndex.data?.projects.filter((project) => !project.archived) ?? [];
   const [archivedProjectsOpen, setArchivedProjectsOpen] = useState(false);
+  const [collapsedProjects, setCollapsedProjects] = useState<string[]>(() => {
+    try {
+      return z
+        .array(z.string())
+        .parse(
+          JSON.parse(
+            localStorage.getItem('schreibtisch.collapsed-projects') ?? '[]',
+          ),
+        );
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        'schreibtisch.collapsed-projects',
+        JSON.stringify(collapsedProjects),
+      );
+    } catch {}
+  }, [collapsedProjects]);
   const loadingDocument =
     projectIndex.isPending ||
     (!!id && detail.isPending) ||
@@ -200,12 +224,6 @@ export function WritingApp() {
     void client.invalidateQueries();
   };
   useServerUpdates();
-  useCommandShortcut(() => {
-    setCommand((value) => !value);
-    setCommandSelection(
-      editor.current?.prepareCommand() ?? { selection: false, link: false },
-    );
-  });
   useEffect(() => {
     if (
       projectIndex.data &&
@@ -373,7 +391,7 @@ export function WritingApp() {
         !document ||
         (action.id !== 'note' &&
           !(action.id === 'chat' ? aiAvailable : editingAvailable)) ||
-        !commandSelection.selection,
+        (command && !commandSelection.selection),
       run: () => {
         if ((action.id === 'chat' || action.id === 'note') && zen) exitZen();
         editor.current?.executeCommand(action.id);
@@ -578,13 +596,15 @@ export function WritingApp() {
       label: 'Insert or edit link',
       group: 'Formatting',
       disabled:
-        !document || (!commandSelection.selection && !commandSelection.link),
+        !document ||
+        (command && !commandSelection.selection && !commandSelection.link),
       run: () => editor.current?.executeCommand('link'),
     },
     ...activeProjects.flatMap<AppCommand>((project) => [
       {
         id: `project-${project.id}`,
-        label: `${project.name} settings`,
+        label: 'Project settings',
+        subject: project.name,
         group: 'Projects',
         run: () => {
           exitZen();
@@ -596,13 +616,15 @@ export function WritingApp() {
       },
       {
         id: `new-${project.id}`,
-        label: `New document in ${project.name}`,
+        label: 'New document in',
+        subject: project.name,
         group: 'Projects',
         run: () => void create(project.id),
       },
       {
         id: `move-${project.id}`,
-        label: `Move document to ${project.name}`,
+        label: 'Move document to',
+        subject: project.name,
         group: 'Projects',
         disabled: !document || document.projectId === project.id,
         run: () => void patch({ projectId: project.id }),
@@ -623,6 +645,27 @@ export function WritingApp() {
       },
     })),
   ];
+  const formatHotkey = useFormatForDisplay();
+  const shortcuts = useCommandShortcuts(
+    commands,
+    () => {
+      setCommand((value) => !value);
+      setCommandSelection(
+        editor.current?.prepareCommand() ?? { selection: false, link: false },
+      );
+    },
+    (item) => {
+      if (!shortcutActions.find((action) => action.id === item.id)?.editor)
+        return true;
+      // Shortcuts act on the live selection, not the one captured when the palette opened.
+      const state = editor.current?.prepareCommand();
+      if (!state) return false;
+      if (item.id === 'link') return state.selection || state.link;
+      return selectionCommands.some((action) => action.id === item.id)
+        ? state.selection
+        : true;
+    },
+  );
   return (
     <main className={`writing-app${zen ? ' is-zen' : ''}`}>
       {zen && (
@@ -672,20 +715,13 @@ export function WritingApp() {
           }}
         >
           <Search size={15} />
-          <span>Search commands</span>
-          <kbd>⌘ K</kbd>
+          <span className="search-button-label">
+            Search<span className="search-button-extra"> commands</span>
+          </span>
+          {shortcuts['command-palette'] && (
+            <kbd>{formatHotkey(shortcuts['command-palette'] as Hotkey)}</kbd>
+          )}
         </button>
-        <div className="sidebar-label">
-          <span>PROJECTS</span>
-          <IconButton
-            variant="ghost"
-            size="icon-xs"
-            aria-label="New project"
-            onClick={() => setProjectDialog(true)}
-          >
-            <Plus />
-          </IconButton>
-        </div>
         <ScrollArea
           className="document-list"
           contentStyle={{ minWidth: 0, width: '100%' }}
@@ -693,59 +729,100 @@ export function WritingApp() {
           aria-busy={projectIndex.isPending}
           render={<nav />}
         >
+          <div className="sidebar-label">
+            <span>Projects</span>
+            <IconButton
+              variant="ghost"
+              size="icon-xs"
+              aria-label="New project"
+              description="Create a project to group related documents."
+              onClick={() => setProjectDialog(true)}
+            >
+              <Plus />
+            </IconButton>
+          </div>
           {projectIndex.isPending && <DocumentListSkeleton />}
           {activeProjects.map((project) => (
-            <div key={project.id}>
+            <div
+              key={project.id}
+              className="project-group"
+              data-collapsed={
+                collapsedProjects.includes(project.id) ? '' : undefined
+              }
+            >
               <div className="project-heading">
-                <ActionTooltip
-                  label="Project settings"
-                  description="Manage instructions, writing style, tags, and properties for this project."
+                <button
+                  type="button"
+                  className="project-toggle"
+                  aria-expanded={!collapsedProjects.includes(project.id)}
+                  onClick={() =>
+                    setCollapsedProjects((ids) =>
+                      ids.includes(project.id)
+                        ? ids.filter((item) => item !== project.id)
+                        : [...ids, project.id],
+                    )
+                  }
                 >
-                  <Link
-                    to="/projects/$projectId/settings"
-                    params={{ projectId: project.id }}
-                    className="project-name"
-                    aria-label={`Settings for ${project.name}`}
-                  >
-                    {project.name}
-                  </Link>
-                </ActionTooltip>
+                  <ChevronRight className="project-chevron" size={14} />
+                  <span className="project-name">{project.name}</span>
+                </button>
+                <IconButton
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`Settings for ${project.name}`}
+                  description="Manage instructions, writing style, tags, and properties for this project."
+                  nativeButton={false}
+                  render={
+                    <Link
+                      to="/projects/$projectId/settings"
+                      params={{ projectId: project.id }}
+                    />
+                  }
+                >
+                  <Settings2 />
+                </IconButton>
                 <IconButton
                   variant="ghost"
                   size="icon-xs"
                   aria-label={`New document in ${project.name}`}
-                  onClick={() => void create(project.id)}
+                  onClick={() => {
+                    setCollapsedProjects((ids) =>
+                      ids.filter((item) => item !== project.id),
+                    );
+                    void create(project.id);
+                  }}
                 >
                   <Plus />
                 </IconButton>
               </div>
-              {(projectIndex.data?.documents ?? [])
-                .filter((d) => d.projectId === project.id)
-                .map((d) => (
-                  <DocumentMenu
-                    key={d.id}
-                    document={d}
-                    aiAvailable={editingAvailable}
-                    onDuplicate={setId}
-                    beforeAction={async () => {
-                      if (d.id === id) await flush();
-                    }}
-                    onError={setError}
-                  >
-                    <button
-                      className={`document-item ${id === d.id ? 'selected' : ''}`}
-                      onClick={() => {
-                        setId(d.id);
-                        if (mobile) setMobilePanel(null);
+              {!collapsedProjects.includes(project.id) &&
+                (projectIndex.data?.documents ?? [])
+                  .filter((d) => d.projectId === project.id)
+                  .map((d) => (
+                    <DocumentMenu
+                      key={d.id}
+                      document={d}
+                      aiAvailable={editingAvailable}
+                      onDuplicate={setId}
+                      beforeAction={async () => {
+                        if (d.id === id) await flush();
                       }}
+                      onError={setError}
                     >
-                      <DocumentTagAccent
-                        tags={projectIndex.data?.documentTags[d.id] ?? []}
-                      />
-                      <span>{d.title}</span>
-                    </button>
-                  </DocumentMenu>
-                ))}
+                      <button
+                        className={`document-item ${id === d.id ? 'selected' : ''}`}
+                        onClick={() => {
+                          setId(d.id);
+                          if (mobile) setMobilePanel(null);
+                        }}
+                      >
+                        <DocumentTagAccent
+                          tags={projectIndex.data?.documentTags[d.id] ?? []}
+                        />
+                        <span>{d.title}</span>
+                      </button>
+                    </DocumentMenu>
+                  ))}
             </div>
           ))}
         </ScrollArea>
@@ -1160,6 +1237,7 @@ export function WritingApp() {
         open={command}
         onOpenChange={setCommand}
         commands={commands}
+        shortcuts={shortcuts}
       />
       {documentAction === 'titles' && document && (
         <TitleAlternatives

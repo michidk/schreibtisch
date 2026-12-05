@@ -35,7 +35,7 @@ import {
 } from '../../modules/documents/note-anchor';
 import { MarkdownEditor } from '../../components/markdown';
 import { ActionTooltip } from '../../components/action-tooltip';
-import { useNoteBuffer } from './use-note-buffer';
+import { NoteFields, useNoteBuffer } from './note-buffer';
 import { Button } from '../../components/ui/button';
 import { AnnotationMargin, type MarginAnnotation } from './annotation-margin';
 
@@ -95,6 +95,8 @@ export function AnnotatedContent({
   const hidden = useAnnotationsHidden();
   const [narrow, setNarrow] = useState(true);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  useEffect(() => setEditingId(null), [activeId]);
   const collapsed = hidden || narrow;
   useLayoutEffect(() => {
     if (!sheet.current) return;
@@ -167,7 +169,14 @@ export function AnnotatedContent({
             documentId={documentId}
             target={{ kind: 'note', id: note.id }}
           />
-          <NoteActions note={note} onChanged={onSaved} />
+          <NoteActions
+            note={note}
+            editing={editingId === note.id}
+            onEdit={() =>
+              setEditingId((id) => (id === note.id ? null : note.id))
+            }
+            onChanged={onSaved}
+          />
         </div>
       ),
       content: (
@@ -176,6 +185,8 @@ export function AnnotatedContent({
           note={note}
           range={range}
           editor={editor}
+          editing={editingId === note.id}
+          onEdit={() => setEditingId(note.id)}
           invalidate={onSaved}
         />
       ),
@@ -224,11 +235,15 @@ function AnnotationNote({
   note,
   range,
   editor,
+  editing,
+  onEdit,
   invalidate,
 }: {
   note: Note;
   range: TRange | null;
   editor: SlateEditor;
+  editing: boolean;
+  onEdit: () => void;
   invalidate: () => void;
 }) {
   const { buffer, change, busy, status } = useNoteBuffer(
@@ -239,14 +254,6 @@ function AnnotationNote({
   );
   return (
     <>
-      <input
-        className="note-title annotation-title"
-        aria-label="Note title"
-        placeholder={new Date(note.createdAt).toLocaleDateString()}
-        value={buffer.title}
-        onChange={(event) => change({ ...buffer, title: event.target.value })}
-        maxLength={300}
-      />
       <ActionTooltip
         label="Go to passage"
         description="Select the annotated text in the document."
@@ -270,13 +277,13 @@ function AnnotationNote({
           Attached text or image removed or from an earlier version
         </p>
       )}
-      <MarkdownEditor
+      <NoteFields
         documentId={note.documentId}
-        aria-label="Note text"
-        placeholder="Take a note…"
-        value={buffer.body}
-        onChange={(body) => change({ ...buffer, body })}
-        maxLength={80000}
+        buffer={buffer}
+        change={change}
+        editing={editing}
+        onEdit={onEdit}
+        placeholder={new Date(note.createdAt).toLocaleDateString()}
       />
       {status}
       {busy && <p className="pane-hint">Saving…</p>}

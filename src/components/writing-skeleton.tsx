@@ -131,7 +131,7 @@ export function WritingSkeleton() {
           <SkeletonLine width="75%" />
         </div>
         <div className="sidebar-label">
-          <span>PROJECTS</span>
+          <span>Projects</span>
           <SkeletonIcon />
         </div>
         <div className="document-list">

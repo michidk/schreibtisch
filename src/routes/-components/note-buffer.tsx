@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { api, noteSchema, type Note } from '../../lib/api';
+import { Markdown, MarkdownEditor } from '../../components/markdown';
 
 const bufferSchema = z.object({
   title: z.string(),
@@ -9,7 +10,7 @@ const bufferSchema = z.object({
   baseBody: z.string(),
   revision: z.number().int(),
 });
-type Buffer = z.infer<typeof bufferSchema>;
+export type Buffer = z.infer<typeof bufferSchema>;
 export const fromNote = (note?: Note): Buffer => ({
   title: note?.title ?? '',
   body: note?.body ?? '',
@@ -150,4 +151,64 @@ export function useNoteBuffer(
       </>
     ),
   };
+}
+
+/** Note title and text: rendered by default, editable after clicking the text or the edit action. */
+export function NoteFields({
+  documentId,
+  buffer,
+  change,
+  editing,
+  onEdit,
+  placeholder,
+}: {
+  documentId: string;
+  buffer: Buffer;
+  change: (next: Buffer) => void;
+  editing: boolean;
+  onEdit?: () => void;
+  placeholder: string;
+}) {
+  if (!editing)
+    return (
+      <div
+        className="note-view"
+        data-editable={onEdit ? '' : undefined}
+        onClick={(event) => {
+          // Links inside the note stay clickable instead of entering edit mode.
+          if (event.target instanceof Element && event.target.closest('a'))
+            return;
+          onEdit?.();
+        }}
+      >
+        <h3 className="note-title">{buffer.title || placeholder}</h3>
+        {buffer.body ? (
+          <Markdown>{buffer.body}</Markdown>
+        ) : (
+          <p className="pane-hint">Empty note</p>
+        )}
+      </div>
+    );
+  return (
+    <>
+      <input
+        className="note-title"
+        aria-label="Note title"
+        placeholder={placeholder}
+        value={buffer.title}
+        onChange={(event) => change({ ...buffer, title: event.target.value })}
+        maxLength={300}
+      />
+      <MarkdownEditor
+        documentId={documentId}
+        className="note-body"
+        aria-label="Note text"
+        autoFocus
+        placeholder="Take a note…"
+        value={buffer.body}
+        onChange={(body) => change({ ...buffer, body })}
+        maxLength={80000}
+      />
+    </>
+  );
 }

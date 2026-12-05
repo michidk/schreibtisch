@@ -28,7 +28,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Textarea } from '../src/components/ui/textarea';
 import { CommandPalette } from '../src/components/command-palette';
-import { useCommandShortcut } from '../src/lib/use-command-shortcut';
+import { useHotkey } from '@tanstack/react-hotkeys';
 import { documentStatistics } from '../src/modules/documents/statistics';
 import { DemoEditor } from './editor';
 import {
@@ -94,7 +94,10 @@ export function DemoApp() {
   const onExportReady = useCallback((getMarkdown: () => string) => {
     markdown.current = getMarkdown;
   }, []);
-  useCommandShortcut(() => setCommand((value) => !value));
+  useHotkey('Mod+K', () => setCommand((value) => !value), {
+    ignoreInputs: false,
+    requireReset: true,
+  });
   return (
     <>
       <TooltipProvider>

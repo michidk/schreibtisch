@@ -1,6 +1,6 @@
 import { IconButton } from './icon-button';
 import { useState } from 'react';
-import { Archive, ArchiveRestore, Pencil, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, Check, Pencil, Trash2 } from 'lucide-react';
 import { api, noteSchema, okSchema, type Note } from '../lib/api';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
@@ -8,11 +8,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 export function NoteActions({
   note,
   onEdit,
+  editing = false,
   onChanged,
   disabled = false,
 }: {
   note: Note;
+  /** Toggles edit mode; the button shows a finish action while editing. */
   onEdit?: () => void;
+  editing?: boolean;
   onChanged: () => void;
   disabled?: boolean;
 }) {
@@ -40,12 +43,16 @@ export function NoteActions({
           <IconButton
             variant="ghost"
             size="icon-xs"
-            aria-label="Edit note"
-            title="Edit note"
+            aria-label={editing ? 'Finish editing note' : 'Edit note'}
+            description={
+              editing
+                ? 'Show the note as formatted text. Changes save automatically.'
+                : 'Edit the title and text. Changes save automatically.'
+            }
             disabled={disabled || busy}
             onClick={onEdit}
           >
-            <Pencil />
+            {editing ? <Check /> : <Pencil />}
           </IconButton>
         )}
         <IconButton
@@ -77,7 +84,7 @@ export function NoteActions({
           variant="ghost"
           size="icon-xs"
           aria-label="Delete note"
-          title="Delete note"
+          description="Permanently delete this note after confirming."
           disabled={disabled || busy}
           onClick={() => setDeleting(true)}
         >

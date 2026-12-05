@@ -1,5 +1,6 @@
 import { ProviderSettings } from '../../../components/provider-settings';
 import { FooterSettings } from '../../../components/footer-settings';
+import { ShortcutSettings } from '../../../components/shortcut-settings';
 import { PropertySettings } from '../../../components/property-settings';
 import { TagSettings } from '../../../components/tag-settings';
 import { WritingStyleSection } from '../../../components/writing-style-section';
@@ -32,6 +33,7 @@ export function GlobalSettings() {
         <AppearanceMenu />
       </section>
       <FooterSettings />
+      <ShortcutSettings />
       <TagSettings />
       <PropertySettings />
       {query.isPending && <p>Loading settings…</p>}

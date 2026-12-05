@@ -6,18 +6,10 @@ import { ScrollArea } from '../../components/ui/scroll-area';
 import { Markdown, MarkdownEditor } from '../../components/markdown';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
-import {
-  Plus,
-  Trash2,
-  Link2,
-  X,
-  Archive,
-  ArrowLeft,
-  Pencil,
-} from 'lucide-react';
+import { Plus, Trash2, Link2, X, Archive, ArrowLeft } from 'lucide-react';
 import { api, noteSchema, okSchema, type Note } from '../../lib/api';
 import { textBufferSchema } from '../../modules/documents/text-buffer';
-import { dirty, fromNote, useNoteBuffer } from './use-note-buffer';
+import { dirty, fromNote, NoteFields, useNoteBuffer } from './note-buffer';
 import { Button } from '../../components/ui/button';
 
 const date = (timestamp: number) =>
@@ -217,36 +209,16 @@ function NoteCard({
       {note && (
         <TagPicker documentId={documentId} target={{ kind: 'note', id }} />
       )}
-      {note?.archived || !editing ? (
-        <>
-          <h3 className="note-title">
-            {buffer.title || note?.title || new Date().toLocaleDateString()}
-          </h3>
-          <Markdown>{buffer.body}</Markdown>
-        </>
-      ) : (
-        <>
-          <input
-            className="note-title"
-            aria-label="Note title"
-            placeholder={new Date().toLocaleDateString()}
-            value={buffer.title}
-            onChange={(e) => change({ ...buffer, title: e.target.value })}
-            maxLength={300}
-          />
-          <MarkdownEditor
-            documentId={documentId}
-            className="note-body"
-            disabled={note?.archived}
-            aria-label="Note text"
-            autoFocus
-            placeholder="Take a note…"
-            value={buffer.body}
-            onChange={(body) => change({ ...buffer, body })}
-            maxLength={80000}
-          />
-        </>
-      )}
+      <NoteFields
+        documentId={documentId}
+        buffer={buffer}
+        change={change}
+        editing={!note?.archived && editing}
+        onEdit={note?.archived ? undefined : () => setEditing(true)}
+        placeholder={new Date(
+          note?.createdAt ?? Date.now(),
+        ).toLocaleDateString()}
+      />
       {status}
       <div className="note-footer">
         <div>
@@ -266,15 +238,6 @@ function NoteCard({
         </div>
         {note ? (
           <div className="note-card-actions">
-            {!note.archived && (
-              <IconButton
-                aria-label={editing ? 'Finish editing note' : 'Edit note'}
-                disabled={editing && (busy || dirty(buffer) || conflict)}
-                onClick={() => setEditing((value) => !value)}
-              >
-                {editing ? <X /> : <Pencil />}
-              </IconButton>
-            )}
             {!note.anchor && !note.archived && onAttach && (
               <IconButton
                 type="button"
@@ -291,6 +254,8 @@ function NoteCard({
             )}
             <NoteActions
               note={note}
+              editing={editing}
+              onEdit={() => setEditing((value) => !value)}
               disabled={busy || dirty(buffer)}
               onChanged={invalidate}
             />
