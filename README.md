@@ -185,3 +185,17 @@ editor plugins, formatting, Markdown conversion, and UI components with the app;
 it does not load the server, document synchronization, or persistent browser
 storage. The normal production build does not import the demo entry. A demo
 build check rejects imports of server and synchronization/persistence modules.
+
+### Continuous integration
+
+The repository owns its application checks in `.github/workflows/ci.yml`: type
+checking, the complete test suite, the production build, generated-route checks,
+and a production server/synchronization smoke test. The Pages demo has its own
+build and deployment workflow.
+
+PR-title checks and workflow validation are rendered from the shared
+[`michidk/workflows`](https://github.com/michidk/workflows) templates and carry
+Orcastrate frontmatter so central updates can propose changes. The Renovate
+configuration extends the same shared dependency-update preset used by our other
+applications. Automatic updates require the respective Apps to be installed on
+this repository.
