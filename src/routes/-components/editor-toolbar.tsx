@@ -103,6 +103,7 @@ export function EditorToolbar({
   return (
     <ScrollArea
       className="editor-toolbar"
+      style={{ position: 'sticky', top: 0 }}
       role="toolbar"
       aria-label="Formatting"
       contentStyle={{ minWidth: '100%', width: 'max-content' }}

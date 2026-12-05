@@ -162,6 +162,7 @@ export function DemoEditor({
       <div className="editor-area">
         <ScrollArea
           className="editor-toolbar"
+          style={{ position: 'sticky', top: 0 }}
           contentClassName="editor-toolbar-items"
           contentStyle={{ width: 'max-content', minWidth: '100%' }}
           role="toolbar"
