@@ -163,3 +163,25 @@ It starts an isolated temporary server and checks HTML delivery, API authenticat
 Schreibtisch uses React, TanStack Start/Router/Query, shadcn with Base UI, Plate, Yjs/Hocuspocus, Drizzle with Bun SQLite, and the Vercel AI SDK. Plate JSON and Yjs state are canonical; Markdown is the export format. TanStack Query and server-sent events refresh ordinary project records. Chat work runs in the application server with persisted state.
 
 For the implementation rationale, see the [design notes](docs/design.md) and [synchronization plan](docs/superpowers/plans/2026-12-02-synchronization.md).
+
+## Browser demo
+
+The GitHub Pages demo is an editable, client-only writing playground. Changes live
+in memory: reloading or resetting restores the sample documents. Export Markdown
+before leaving if you want to keep your writing. AI actions remain visible but
+unavailable, with tooltips explaining why.
+
+```sh
+bun run dev:demo
+bun run build:demo
+```
+
+The static output is `dist-demo/`, configured for `/schreibtisch/` on GitHub Pages.
+The `demo-pages.yml` workflow builds pull requests and deploys changes on the
+repository's default branch once GitHub Pages uses GitHub Actions as its source.
+
+The demo has its own HTML entry and Vite configuration in `demo/`. It shares
+editor plugins, formatting, Markdown conversion, and UI components with the app;
+it does not load the server, document synchronization, or persistent browser
+storage. The normal production build does not import the demo entry. A demo
+build check rejects imports of server and synchronization/persistence modules.
