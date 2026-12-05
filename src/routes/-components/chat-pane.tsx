@@ -23,6 +23,34 @@ import {
 import { Markdown } from '../../components/markdown';
 import { Button } from '../../components/ui/button';
 
+const toolResultSchema = z.object({ name: z.string().trim().min(1) });
+
+function ToolResult({ content }: { content: string }) {
+  let name: string | null = null;
+  try {
+    const parsed = toolResultSchema.safeParse(JSON.parse(content));
+    if (parsed.success) name = parsed.data.name;
+  } catch {}
+  return (
+    <details>
+      <summary className="cursor-pointer">
+        <span className="inline-flex max-w-full flex-wrap items-center gap-2 align-middle">
+          <span>Tool result</span>
+          {name && (
+            <span
+              data-slot="badge"
+              className="inline-flex max-w-full rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] leading-tight break-all text-foreground"
+            >
+              {name}
+            </span>
+          )}
+        </span>
+      </summary>
+      <pre>{content}</pre>
+    </details>
+  );
+}
+
 export function Chat({
   document,
   passages,
@@ -222,10 +250,7 @@ export function Chat({
         {query.data?.messages.map((m) => (
           <div key={m.id} className={`message message-${m.role}`}>
             {m.role === 'tool' ? (
-              <details>
-                <summary>Tool result</summary>
-                <pre>{m.content}</pre>
-              </details>
+              <ToolResult content={m.content} />
             ) : (
               <>
                 <span className="message-author">
