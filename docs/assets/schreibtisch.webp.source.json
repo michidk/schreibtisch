@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "tool": "readme-skill/0.1.0",
+  "inputHash": "e2f6db632474d11039eb1c09b5bc26282c9d0d7a4f4eca1b5b109988a65f10b7",
+  "outputHash": "5e7fb3fc541b47c29e8060e0a60ddc730170c6aa9914f3a432ec3f9ff0e2374f",
+  "specification": {
+    "operation": "media",
+    "format": ".webp",
+    "width": 1280,
+    "quality": 90,
+    "play": false,
+    "crop": null,
+    "variant": "local",
+    "sharp": "0.35.5"
+  },
+  "source": "browser-screenshot-localhost-mxafr6im-73b44c08.png"
+}

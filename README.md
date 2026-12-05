@@ -6,6 +6,8 @@ A self-hosted writing app for people who work on articles over time. Keep your d
 
 [![Runtime: Bun](https://img.shields.io/badge/runtime-Bun-14151a?logo=bun&logoColor=white)](https://bun.sh/docs/installation)
 
+![Schreibtisch with a document open, formatting tools, project navigation, and the AI chat sidebar](docs/assets/schreibtisch.webp)
+
 ## What you can do
 
 - **Write and organize.** Group documents into projects, apply colored tags and custom properties, archive finished work, and find actions with Command/Ctrl+K.
