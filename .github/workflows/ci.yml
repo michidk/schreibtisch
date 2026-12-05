@@ -74,11 +74,11 @@ jobs:
           helm template ci charts --set existingSecret=ci-auth --set persistence.enabled=false > /tmp/ephemeral.yaml
           helm template ci charts --set existingSecret=ci-auth --set ingress.enabled=true --set ingress.className=nginx > /tmp/ingress.yaml
       - name: Package chart
-        run: helm package charts --destination .artifacts
+        run: helm package charts --destination /tmp/helm-chart
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: helm-chart
-          path: .artifacts/*.tgz
+          path: /tmp/helm-chart/*.tgz
           if-no-files-found: error
   image:
     needs: [checks, chart]
