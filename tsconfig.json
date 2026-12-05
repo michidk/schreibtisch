@@ -12,7 +12,16 @@
     "skipLibCheck": true,
     "noEmit": true,
     "types": ["bun", "vite/client"],
-    "paths": { "@/*": ["./src/*"] }
+    "paths": {
+      "@/*": ["./src/*"]
+    }
   },
-  "include": ["src", "scripts", "tests", "vite.config.ts", "drizzle.config.ts"]
+  "include": [
+    "src",
+    "scripts",
+    "tests",
+    "vite.config.ts",
+    "drizzle.config.ts",
+    "demo"
+  ]
 }
