@@ -9,7 +9,9 @@
     "check": "tsc --noEmit",
     "test": "bun test tests",
     "db:generate": "drizzle-kit generate",
-    "format": "prettier --write src scripts tests"
+    "format": "prettier --write src scripts tests",
+    "dev:demo": "bun --bun vite --config demo/vite.config.ts --host 127.0.0.1",
+    "build:demo": "bun --bun vite build --config demo/vite.config.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.114",
