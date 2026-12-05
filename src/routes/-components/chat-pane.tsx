@@ -2,7 +2,6 @@ import { SelectField } from '../../components/select-field';
 import { Link } from '@tanstack/react-router';
 import { TextDictation } from '../../components/text-dictation';
 import { IconButton } from '../../components/icon-button';
-import { TagPicker } from '../../components/tag-picker';
 import { ScrollArea } from '../../components/ui/scroll-area';
 import { ContextSkeleton } from '../../components/writing-skeleton';
 import { useEffect, useRef, useState } from 'react';
@@ -171,7 +170,7 @@ export function Chat({
       <div className="chat-top">
         <SelectField
           aria-label="Conversation"
-          className="conversation-select"
+          className="flex-1"
           value={conversation ?? ''}
           disabled={sending || creating}
           onValueChange={selectConversation}
@@ -211,12 +210,6 @@ export function Chat({
           <Plus />
         </IconButton>
       </div>
-      {conversation && (
-        <TagPicker
-          documentId={document.id}
-          target={{ kind: 'conversation', id: conversation }}
-        />
-      )}
       <ScrollArea
         className="chat-messages"
         onScrollCapture={(event) => {
