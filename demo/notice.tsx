@@ -13,3 +13,9 @@ export function ApplicationNotice() {
     </div>
   );
 }
+
+export function ChatAvailability() {
+  return (
+    <p className="chat-availability">AI chat is unavailable in this demo.</p>
+  );
+}

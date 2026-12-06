@@ -1,5 +1,6 @@
 import { SelectField } from '../../components/select-field';
-import { Link } from '@tanstack/react-router';
+import { ChatAvailability } from '../../platform/notice';
+import { Textarea } from '../../components/ui/textarea';
 import { TextDictation } from '../../components/text-dictation';
 import { IconButton } from '../../components/icon-button';
 import { ScrollArea } from '../../components/ui/scroll-area';
@@ -290,93 +291,93 @@ export function Chat({
           ))}
         <div ref={bottom} />
       </ScrollArea>
-      <div className="chat-composer">
-        {!aiAvailable && (
-          <p className="pane-hint">
-            Configure a side-chat model in{' '}
-            <Link to="/settings">Global settings</Link> to send messages.
-          </p>
-        )}
-        {passages.map((passage) => (
-          <div className="chat-passage" key={passage.id}>
-            <span>Selected passage</span>
-            <IconButton
-              size="icon-xs"
-              variant="ghost"
-              aria-label="Remove referenced passage"
-              onClick={() =>
-                setPassages(passages.filter((p) => p.id !== passage.id))
-              }
-            >
-              <X />
-            </IconButton>
-            <blockquote>{passage.text}</blockquote>
-          </div>
-        ))}
-        <textarea
-          spellCheck={false}
-          ref={composer}
-          aria-label="Chat message"
-          maxLength={50000}
-          placeholder="Write a message…"
-          value={text}
-          disabled={sending || creating}
-          onChange={(e) => changeText(e.target.value)}
-          onKeyDown={(e) => {
-            if (
-              e.key === 'Enter' &&
-              !e.shiftKey &&
-              !e.nativeEvent.isComposing
-            ) {
-              e.preventDefault();
-              void submit();
-            }
-          }}
-        />
-        <div className="composer-actions">
-          <TextDictation
-            documentId={document.id}
-            target="chat"
-            maxLength={50000}
-            input={composer}
-            value={text}
-            onChange={changeText}
-            disabled={sending || creating}
-          />
-          <span>{active.length ? `${active.length} running` : ''}</span>
-          {active.map((r) => (
-            <IconButton
-              variant="ghost"
-              size="icon-xs"
-              key={r.id}
-              aria-label="Stop run"
-              onClick={() =>
-                void api(`/api/runs/${r.id}`, okSchema, {
-                  method: 'DELETE',
-                })
-                  .then(invalidate)
-                  .catch((error) =>
-                    onError(
-                      error instanceof Error
-                        ? error.message
-                        : 'Could not stop run',
-                    ),
-                  )
-              }
-            >
-              <Square />
-            </IconButton>
+      <div className="chat-composer-wrap">
+        <div className="chat-composer">
+          {passages.map((passage) => (
+            <div className="chat-passage" key={passage.id}>
+              <span>Selected passage</span>
+              <IconButton
+                size="icon-xs"
+                variant="ghost"
+                aria-label="Remove referenced passage"
+                onClick={() =>
+                  setPassages(passages.filter((p) => p.id !== passage.id))
+                }
+              >
+                <X />
+              </IconButton>
+              <blockquote>{passage.text}</blockquote>
+            </div>
           ))}
-          <IconButton
-            capability="ai"
-            size="icon-sm"
-            aria-label="Send message"
-            disabled={!aiAvailable || !text.trim() || sending || creating}
-            onClick={() => void submit()}
-          >
-            <ArrowUp />
-          </IconButton>
+          <Textarea
+            spellCheck={false}
+            ref={composer}
+            aria-label="Chat message"
+            maxLength={50000}
+            placeholder="Write a message…"
+            value={text}
+            disabled={sending || creating}
+            onChange={(e) => changeText(e.target.value)}
+            onKeyDown={(e) => {
+              if (
+                e.key === 'Enter' &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing
+              ) {
+                e.preventDefault();
+                void submit();
+              }
+            }}
+          />
+          <div className="composer-actions">
+            <TextDictation
+              documentId={document.id}
+              target="chat"
+              maxLength={50000}
+              input={composer}
+              value={text}
+              onChange={changeText}
+              disabled={sending || creating}
+            />
+            <span className="composer-status" role="status">
+              {active.length ? `${active.length} running` : ''}
+            </span>
+            {active.map((r) => (
+              <IconButton
+                variant="ghost"
+                size="icon-xs"
+                key={r.id}
+                aria-label="Stop run"
+                onClick={() =>
+                  void api(`/api/runs/${r.id}`, okSchema, {
+                    method: 'DELETE',
+                  })
+                    .then(invalidate)
+                    .catch((error) =>
+                      onError(
+                        error instanceof Error
+                          ? error.message
+                          : 'Could not stop run',
+                      ),
+                    )
+                }
+              >
+                <Square />
+              </IconButton>
+            ))}
+            <IconButton
+              capability="ai"
+              size="icon-sm"
+              aria-label="Send message"
+              variant="secondary"
+              disabled={!aiAvailable || !text.trim() || sending || creating}
+              onClick={() => void submit()}
+            >
+              <ArrowUp />
+            </IconButton>
+          </div>
         </div>
+        {!aiAvailable && <ChatAvailability />}
       </div>
     </div>
   );

@@ -46,11 +46,13 @@ export function ContextSkeleton() {
         <SkeletonIcon />
       </div>
       <div className="skeleton-chat-body" aria-hidden="true" />
-      <div className="chat-composer skeleton-chat-composer" aria-hidden="true">
-        <Skeleton className="skeleton-composer-input" />
-        <div>
-          <SkeletonIcon />
-          <SkeletonIcon />
+      <div className="chat-composer-wrap" aria-hidden="true">
+        <div className="chat-composer skeleton-chat-composer">
+          <Skeleton className="skeleton-composer-input" />
+          <div className="composer-actions">
+            <SkeletonIcon />
+            <SkeletonIcon />
+          </div>
         </div>
       </div>
     </div>

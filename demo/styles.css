@@ -7,7 +7,6 @@
   display: inline-flex;
   min-width: 0;
   text-decoration: line-through;
-  opacity: 0.55;
   cursor: not-allowed;
 }
 
