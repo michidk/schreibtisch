@@ -1,6 +1,6 @@
 import { SelectField } from './select-field';
-import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
 import {
@@ -13,12 +13,29 @@ import { Button } from './ui/button';
 import { IconButton } from './icon-button';
 
 export function ProviderSettings() {
+  const section = useRef<HTMLElement>(null);
+  const scrolled = useRef(false);
+  const fetching = useIsFetching();
   const query = useQuery({
     queryKey: ['ai-providers'],
     queryFn: () => api('/api/settings/providers', publicAIConfigurationSchema),
   });
+  useEffect(() => {
+    if (
+      scrolled.current ||
+      fetching ||
+      query.isPending ||
+      window.location.hash !== '#ai-providers'
+    )
+      return;
+    const frame = requestAnimationFrame(() => {
+      section.current?.scrollIntoView({ block: 'start' });
+      scrolled.current = true;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [fetching, query.isPending]);
   return (
-    <section className="settings-section">
+    <section ref={section} className="settings-section" id="ai-providers">
       <h2>AI providers and tasks</h2>
       <p>
         Choose an API server and model for each task. Codex and Claude models

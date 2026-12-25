@@ -84,6 +84,11 @@ in memory and AI actions are unavailable.
 
 The document autosaves as you write. **Saved** means the server has committed the current document state to SQLite. Browser storage retains local document changes across reloads, and edits synchronize automatically after reconnection. A connection warning stays visible while the document is disconnected.
 
+When you return to a background tab or the network comes back, the app checks
+the connection with a server save acknowledgement. If the socket is stalled,
+it reconnects without replacing your document buffer, then synchronizes any
+edits made while disconnected.
+
 Use the document action menu to export, move, duplicate, archive, or delete a document. Archived documents and projects are available from the sidebar's Archive menu. Command/Ctrl+K finds documents and application actions.
 
 ### Inline assistance

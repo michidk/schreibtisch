@@ -173,7 +173,11 @@ export function Chat({
           aria-label="Conversation"
           className="flex-1"
           value={conversation ?? ''}
-          disabled={sending || creating}
+          disabled={
+            sending ||
+            creating ||
+            (!aiAvailable && document.conversations.length === 0)
+          }
           onValueChange={selectConversation}
           options={[
             ...(!conversation ||
@@ -191,7 +195,7 @@ export function Chat({
           size="icon-sm"
           aria-label="New conversation"
           description="Start a separate chat for this document. Existing conversations keep their history."
-          disabled={creating || sending}
+          disabled={!aiAvailable || creating || sending}
           onClick={async () => {
             setCreating(true);
             try {
@@ -316,7 +320,7 @@ export function Chat({
             maxLength={50000}
             placeholder="Write a message…"
             value={text}
-            disabled={sending || creating}
+            disabled={!aiAvailable || sending || creating}
             onChange={(e) => changeText(e.target.value)}
             onKeyDown={(e) => {
               if (
@@ -337,7 +341,7 @@ export function Chat({
               input={composer}
               value={text}
               onChange={changeText}
-              disabled={sending || creating}
+              disabled={!aiAvailable || sending || creating}
             />
             <span className="composer-status" role="status">
               {active.length ? `${active.length} running` : ''}

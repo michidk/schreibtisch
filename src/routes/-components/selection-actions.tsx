@@ -1,4 +1,5 @@
 import { ActionTooltip } from '../../components/action-tooltip';
+import { SelectionAIMenu } from './selection-ai-menu';
 import type { MarginAnnotation } from './annotation-margin';
 import { useEditorSelector } from 'platejs/react';
 import { useImperativeHandle, type Ref } from 'react';
@@ -282,49 +283,20 @@ export function SelectionActions({
                 Add note
               </ContextMenu.Item>
               <ContextMenu.Separator className="selection-menu-separator" />
-              <ActionTooltip
-                capability="ai"
-                label="Add to chat"
-                description="Reference this passage in the side chat so AI can discuss or edit the selection."
-                side="right"
-              >
-                <ContextMenu.Item
-                  disabled={!chatEnabled}
-                  onClick={() => {
-                    const range = passage.current?.range.current;
-                    if (range) onAddToChat(range);
-                    close();
-                  }}
-                >
-                  Add to chat
-                </ContextMenu.Item>
-              </ActionTooltip>
-              <ActionTooltip
-                capability="ai"
-                label="Alternative wording…"
-                description="Generate five distinct ways to express this selection, then choose one to apply."
-                side="right"
-              >
-                <ContextMenu.Item
-                  disabled={!aiEnabled}
-                  onClick={() => {
-                    setActive(true);
-                    setShowAlternatives(true);
-                  }}
-                >
-                  Alternative wording…
-                </ContextMenu.Item>
-              </ActionTooltip>
-              <ActionTooltip
-                capability="ai"
-                label="Rewrite…"
-                description="Improve wording, correct grammar, or give your own instructions. Review the changes inline before accepting."
-                side="right"
-              >
-                <ContextMenu.Item disabled={!aiEnabled} onClick={beginRewrite}>
-                  Rewrite…
-                </ContextMenu.Item>
-              </ActionTooltip>
+              <SelectionAIMenu
+                chatEnabled={chatEnabled}
+                editingEnabled={aiEnabled}
+                onChat={() => {
+                  const range = passage.current?.range.current;
+                  if (range) onAddToChat(range);
+                  close();
+                }}
+                onAlternatives={() => {
+                  setActive(true);
+                  setShowAlternatives(true);
+                }}
+                onRewrite={beginRewrite}
+              />
             </ContextMenu.Popup>
           </ContextMenu.Positioner>
         </ContextMenu.Portal>

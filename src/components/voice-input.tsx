@@ -37,7 +37,7 @@ export function VoiceInput({
   const configuration = useQuery({
     queryKey: ['ai-providers'],
     queryFn: () => api('/api/settings/providers', publicAIConfigurationSchema),
-    enabled: open,
+    enabled: !disabled,
   });
   const assignment = configuration.data?.value.tasks.transcription;
   const configured =
@@ -213,9 +213,14 @@ export function VoiceInput({
     <>
       <IconButton
         capability="ai"
-        aria-label="Dictate text"
-        description="Record speech, review the transcript, then insert it. Configure transcription and optional refinement in Global settings."
-        disabled={disabled}
+        aria-label={configured ? 'Dictate text' : 'Set up voice transcription'}
+        description={
+          configured
+            ? 'Record speech, review the transcript, then insert it.'
+            : 'Voice transcription needs a provider and model. Open setup help to see what is missing.'
+        }
+        className={!configured ? 'voice-setup-button' : undefined}
+        disabled={disabled || configuration.isPending}
         onMouseDown={(event) => event.preventDefault()}
         onClick={async () => {
           setError('');

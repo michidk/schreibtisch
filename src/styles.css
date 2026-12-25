@@ -1411,6 +1411,51 @@ button:hover {
   background: var(--accent);
   color: var(--accent-foreground);
 }
+.selection-menu [role='menuitem'][data-disabled] {
+  color: var(--muted-foreground);
+  cursor: help;
+}
+.model-requirement-popover {
+  width: min(320px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 16px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  outline: none;
+}
+.model-requirement-popover h2 {
+  margin: 0 0 8px;
+  font-size: inherit;
+  font-weight: 600;
+}
+.model-requirement-popover p {
+  margin: 0;
+}
+.voice-setup-button {
+  color: var(--muted-foreground);
+  opacity: 0.5;
+}
+.model-requirement-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+@media (pointer: coarse) {
+  .selection-menu [role='menuitem'] {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+  .model-requirement-actions [data-slot='button'] {
+    min-height: 44px;
+  }
+}
 .refinement-dialog {
   max-width: 620px;
   max-height: 85vh;
