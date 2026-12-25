@@ -1,7 +1,7 @@
 import { createSlateEditor } from 'platejs';
 import { BaseYjsPlugin } from '@platejs/yjs';
 import type * as Y from 'yjs';
-import { documentPlugins } from './schema';
+import { documentPlugins, withBlockIds } from './schema';
 
 export function bindDocument(document: Y.Doc) {
   const editor = createSlateEditor({
@@ -24,6 +24,11 @@ export function bindDocument(document: Y.Doc) {
     Reflect.apply(fn, editor, []);
   };
   call('connect');
+  withBlockIds(editor.children).forEach((node, index) => {
+    if (node.id !== editor.children[index]!.id)
+      editor.tf.setNodes({ id: node.id }, { at: [index] });
+  });
+  call('flushLocalChanges');
   return {
     editor,
     flush: () => call('flushLocalChanges'),

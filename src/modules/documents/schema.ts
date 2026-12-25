@@ -39,7 +39,19 @@ export const withBlockIds = (value: Value): Value =>
     id: typeof node.id === 'string' ? node.id : crypto.randomUUID(),
   }));
 export const fingerprint = (value: unknown) =>
-  new Bun.CryptoHasher('sha256').update(JSON.stringify(value)).digest('hex');
+  new Bun.CryptoHasher('sha256')
+    .update(
+      JSON.stringify(value, (_key, entry: unknown) =>
+        entry !== null && typeof entry === 'object' && !Array.isArray(entry)
+          ? Object.fromEntries(
+              Object.keys(entry)
+                .sort()
+                .map((key) => [key, Reflect.get(entry, key)]),
+            )
+          : entry,
+      ),
+    )
+    .digest('hex');
 export const referenceSchema = z.object({
   url: z.url().refine((u) => /^https?:/.test(u), 'Use an HTTP or HTTPS URL'),
   title: z.string().max(500).default(''),
