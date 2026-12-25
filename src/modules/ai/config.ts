@@ -1,6 +1,7 @@
 import { z } from 'zod';
 export const taskNames = [
   'chat',
+  'chatTitle',
   'completion',
   'editing',
   'image',
@@ -11,6 +12,7 @@ export const taskNames = [
 export type AITask = (typeof taskNames)[number];
 export const taskLabels: Record<AITask, string> = {
   chat: 'Side chat',
+  chatTitle: 'Chat titles (lightweight model)',
   completion: 'Autocomplete',
   editing: 'Rewriting and alternatives',
   image: 'Image generation',
@@ -41,6 +43,7 @@ export const aiConfigurationSchema = z.object({
   providers: z.array(providerSchema).max(20),
   tasks: z.object({
     chat: assignmentSchema,
+    chatTitle: assignmentSchema.default({ providerId: '', model: '' }),
     completion: assignmentSchema,
     editing: assignmentSchema,
     image: assignmentSchema,

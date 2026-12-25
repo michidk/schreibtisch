@@ -125,7 +125,7 @@ Markdown exports bundle document images and rewrite their links to relative path
 
 ## Configuration
 
-Configure AI addresses, credentials, and model assignments in **Settings → AI providers and tasks**. Supported text protocols are OpenAI Responses, OpenAI-compatible Chat Completions, and Anthropic Messages. Assign providers and models independently to chat, autocomplete, editing, image generation, transcription, voice refinement, and knowledge distillation.
+Configure AI addresses, credentials, and model assignments in **Settings → AI providers and tasks**. Supported text protocols are OpenAI Responses, OpenAI-compatible Chat Completions, and Anthropic Messages. Assign providers and models independently to chat, chat titles, autocomplete, editing, image generation, transcription, voice refinement, and knowledge distillation. Use a lightweight model for **Chat titles**: after a response completes, it names the conversation from the first message. This task has no fallback to the main Chat model. Use **Rename conversation** beside the chat selector to set a title yourself, even without AI configured; manual names are never replaced by automatic naming.
 
 Provider definitions and task assignments live in SQLite. API keys entered in Settings are stored server-side in `providers.json` in the provider secrets directory, with file mode `0600`. The settings API does not return the keys. Changing a provider's address requires a new key.
 

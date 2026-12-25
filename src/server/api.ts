@@ -72,6 +72,7 @@ import {
   shortcutSettingsSchema,
 } from '../modules/settings/schema';
 import { createAI } from './ai';
+import { renameConversation } from './chat-titles';
 import * as schema from './db/schema';
 import { addReference, addReferenceSchema } from './references';
 import { referenceSchema } from '../modules/documents/schema';
@@ -742,9 +743,13 @@ export function createRuntime(databasePath?: string) {
             title: `Chat ${store.db.select().from(schema.conversations).where(eq(schema.conversations.documentId, id)).all().length + 1}`,
             createdAt: Date.now(),
           };
-          store.db.insert(schema.conversations).values(c).run();
+          const created = store.db
+            .insert(schema.conversations)
+            .values(c)
+            .returning()
+            .get();
           store.emit('documents', id);
-          return json(c, 201);
+          return json(created, 201);
         }
         if (path[3] === 'completion' && request.method === 'POST') {
           const body = z
@@ -821,6 +826,8 @@ export function createRuntime(databasePath?: string) {
               .orderBy(asc(schema.runs.createdAt))
               .all(),
           });
+        if (request.method === 'PATCH')
+          return json(renameConversation(store, id, await request.json()));
         if (request.method === 'POST') {
           const b = z
             .object({

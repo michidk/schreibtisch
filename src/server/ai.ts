@@ -38,6 +38,7 @@ import { conversations, messages, runs } from './db/schema';
 import { fingerprint } from '../modules/documents/schema';
 import { addReference, addReferenceSchema } from './references';
 import { readSource, searchWeb } from './network';
+import { generateConversationTitle } from './chat-titles';
 
 export function createAI(store: Store, sync: Collaboration, dataDir: string) {
   const model = () => taskModel(store, 'chat');
@@ -415,6 +416,11 @@ export function createAI(store: Store, sync: Collaboration, dataDir: string) {
         store.emit('messages', run.documentId);
         store.emit('run', run.documentId, { id: run.id });
       });
+      await generateConversationTitle(
+        store,
+        run.conversationId,
+        controller.signal,
+      );
     } catch (error) {
       store.db
         .update(runs)

@@ -8,7 +8,7 @@ import { ContextSkeleton } from '../../components/writing-skeleton';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
-import { Plus, X, Square, ArrowUp } from 'lucide-react';
+import { Plus, X, Square, ArrowUp, Pencil } from 'lucide-react';
 import {
   api,
   chatSchema,
@@ -22,6 +22,14 @@ import {
 } from '../../modules/documents/chat-passage';
 import { Markdown } from '../../components/markdown';
 import { Button } from '../../components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '../../components/ui/dialog';
+import { Input } from '../../components/ui/input';
 
 const toolResultSchema = z.object({ name: z.string().trim().min(1) });
 
@@ -89,6 +97,12 @@ export function Chat({
   const [text, setText] = useState(() => readDraft(conversation));
   const [sending, setSending] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [renaming, setRenaming] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
+  const [savingTitle, setSavingTitle] = useState(false);
+  const [titleError, setTitleError] = useState('');
   const following = useRef(true);
   const changeText = (value: string) => {
     setText(value);
@@ -193,6 +207,23 @@ export function Chat({
         <IconButton
           variant="ghost"
           size="icon-sm"
+          aria-label="Rename conversation"
+          description="Set your own chat title. Automatic naming will keep your chosen name."
+          disabled={!conversation}
+          onClick={() => {
+            if (!conversation) return;
+            const current =
+              query.data?.conversation ??
+              document.conversations.find((item) => item.id === conversation);
+            setTitleError('');
+            setRenaming({ id: conversation, title: current?.title ?? '' });
+          }}
+        >
+          <Pencil />
+        </IconButton>
+        <IconButton
+          variant="ghost"
+          size="icon-sm"
           aria-label="New conversation"
           description="Start a separate chat for this document. Existing conversations keep their history."
           disabled={!aiAvailable || creating || sending}
@@ -215,6 +246,84 @@ export function Chat({
           <Plus />
         </IconButton>
       </div>
+      <Dialog
+        open={!!renaming}
+        onOpenChange={(open) => {
+          if (!open && !savingTitle) setRenaming(null);
+        }}
+      >
+        <DialogContent showCloseButton={!savingTitle}>
+          <DialogHeader>
+            <DialogTitle>Rename conversation</DialogTitle>
+            <DialogDescription>
+              Choose a title to find this chat later. Your title replaces its
+              automatic name.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="grid gap-4"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              if (!renaming || savingTitle || !renaming.title.trim()) return;
+              setSavingTitle(true);
+              setTitleError('');
+              try {
+                await api(
+                  `/api/conversations/${renaming.id}`,
+                  conversationSchema,
+                  {
+                    method: 'PATCH',
+                    body: { title: renaming.title },
+                  },
+                );
+                invalidate();
+                setRenaming(null);
+              } catch (error) {
+                setTitleError(
+                  error instanceof Error
+                    ? error.message
+                    : 'Could not rename conversation',
+                );
+              } finally {
+                setSavingTitle(false);
+              }
+            }}
+          >
+            <label className="grid gap-2">
+              Title
+              <Input
+                value={renaming?.title ?? ''}
+                maxLength={120}
+                required
+                disabled={savingTitle}
+                onChange={(event) =>
+                  setRenaming(
+                    (current) =>
+                      current && { ...current, title: event.target.value },
+                  )
+                }
+              />
+            </label>
+            {titleError && <p role="alert">{titleError}</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={savingTitle}
+                onClick={() => setRenaming(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={savingTitle || !renaming?.title.trim()}
+              >
+                {savingTitle ? 'Saving…' : 'Save title'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
       <ScrollArea
         className="chat-messages"
         onScrollCapture={(event) => {

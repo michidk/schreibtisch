@@ -672,7 +672,7 @@ button:hover {
 .chat-top {
   gap: 8px;
 }
-.chat-top > button:last-child {
+.chat-top > button {
   flex-shrink: 0;
 }
 [data-slot='select-content'] {

@@ -61,6 +61,9 @@ export const conversations = sqliteTable('conversations', {
     .notNull()
     .references(() => documents.id),
   title: text().notNull(),
+  titleSource: text({ enum: ['pending', 'generated', 'manual'] })
+    .notNull()
+    .default('pending'),
   createdAt: integer().notNull(),
 });
 export const messages = sqliteTable('messages', {

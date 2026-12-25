@@ -62,6 +62,7 @@ export function readProviderConfiguration(store: Store) {
         : [],
       tasks: {
         chat: assignment(models.chatModel),
+        chatTitle: { providerId: '', model: '' },
         completion: assignment(models.completionModel),
         editing: assignment(models.chatModel),
         image: assignment(models.imageModel),
