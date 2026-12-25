@@ -615,6 +615,9 @@ button:hover {
 .field::placeholder {
   color: var(--muted-foreground);
 }
+.field:focus-visible {
+  outline-offset: -2px;
+}
 .pane-form {
   display: flex;
   flex-direction: column;
