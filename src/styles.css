@@ -1787,11 +1787,24 @@ button:hover {
 .writing-app.is-zen {
   background: var(--background);
 }
+.writing-app.is-zen .writing-area {
+  --writing-gutter: clamp(16px, 3vw, 32px);
+}
+.writing-app.is-zen .document-title,
+.writing-app.is-zen .document-content {
+  max-width: 1120px;
+}
 .writing-app.is-zen .document-title {
-  padding-top: clamp(40px, 8vh, 96px);
+  padding-top: max(24px, env(safe-area-inset-top));
+}
+.writing-app.is-zen .title-heading-row {
+  padding-inline-end: 44px;
 }
 .writing-app.is-zen .editor-area {
-  padding-bottom: 20vh;
+  padding-bottom: 0;
+}
+.writing-app.is-zen .document-content {
+  padding-bottom: max(48px, env(safe-area-inset-bottom));
 }
 .zen-exit {
   position: fixed;
@@ -2169,8 +2182,9 @@ pre,
 .writing-app.is-zen .annotation-margin {
   display: none;
 }
+.writing-app.is-zen .annotated-sheet,
 .writing-app.is-zen .annotated-sheet.has-annotations {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 760px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1120px) minmax(0, 1fr);
 }
 .writing-app.is-zen .annotated-text {
   grid-column: 2;
