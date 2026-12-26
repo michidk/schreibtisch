@@ -21,8 +21,15 @@ const server = createServer((req, res) => {
       return;
     }
     let file = Bun.file(path);
-    if (!extname(path) || !(await file.exists()))
-      file = Bun.file(resolve(root, 'index.html'));
+    if (
+      !(await file.exists()) &&
+      (pathname.startsWith('/assets/') || extname(path))
+    ) {
+      res.writeHead(404, { 'Cache-Control': 'no-store' });
+      res.end('Not found');
+      return;
+    }
+    if (!extname(path)) file = Bun.file(resolve(root, 'index.html'));
     if (!(await file.exists())) {
       res.writeHead(404);
       res.end('Build the application first');

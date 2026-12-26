@@ -85,6 +85,31 @@ try {
     );
   if (html.includes('A place for your next document.'))
     throw new Error('Initial HTML must not flash the empty-document state');
+  for (const pathname of [
+    '/assets/missing-build.js',
+    '/assets/missing-build.css',
+    '/assets/missing-build',
+    '/missing-icon.svg',
+  ]) {
+    const response = await fetch(base + pathname);
+    if (
+      response.status !== 404 ||
+      response.headers.get('cache-control') !== 'no-store' ||
+      (await response.text()).includes('<html')
+    )
+      throw new Error(
+        `Missing static file must return an uncacheable 404: ${pathname}`,
+      );
+  }
+  const assetPath = html.match(/src="(\/assets\/[^"\s]+\.js)"/)?.[1];
+  if (!assetPath) throw new Error('Production entry script missing');
+  const asset = await fetch(base + assetPath);
+  if (
+    !asset.ok ||
+    !asset.headers.get('content-type')?.includes('javascript') ||
+    asset.headers.get('cache-control') !== 'public, max-age=31536000, immutable'
+  )
+    throw new Error('Existing build assets must retain immutable caching');
   if (
     managed &&
     (
