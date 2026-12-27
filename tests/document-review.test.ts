@@ -4,6 +4,7 @@ import { createDocumentEditor } from '../src/modules/documents/schema';
 import {
   captureReview,
   attachReview,
+  locateChanges,
 } from '../src/modules/documents/document-review';
 import { applyRefinement } from '../src/modules/documents/refinement';
 
@@ -140,4 +141,30 @@ test('review controls appear once at the passage end and disappear for stale tex
   ).toEqual([]);
   suggestions.forEach((item) => item.passage.range.unref());
   captured.forEach((item) => item.range.unref());
+});
+
+test('proposed changes attach only where the original wording occurs once', () => {
+  const editor = createDocumentEditor([
+    { type: 'p', children: [{ text: 'Same Same. Bad text.' }] },
+    { type: 'p', children: [{ text: 'Another Bad paragraph.' }] },
+  ]);
+  const captured = captureReview(editor);
+  const located = locateChanges(captured, [
+    { original: 'Same', replacement: 'Other', reason: 'Repeated in one run' },
+    { original: 'Bad', replacement: 'Good', reason: 'In two paragraphs' },
+    { original: 'Missing', replacement: 'Found', reason: 'Invented' },
+    { original: 'Bad text', replacement: 'Good text', reason: 'Valid' },
+  ]);
+  expect(located).toEqual([
+    {
+      segmentId: 0,
+      original: 'Bad text',
+      replacement: 'Good text',
+      reason: 'Valid',
+    },
+  ]);
+  const [suggestion] = attachReview(editor, captured, { suggestions: located });
+  captured.forEach((segment) => segment.range.unref());
+  applyRefinement(editor, suggestion!.passage, suggestion!.text);
+  expect(editor.api.string([0])).toBe('Same Same. Good text.');
 });

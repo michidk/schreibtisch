@@ -1695,6 +1695,34 @@ button:hover {
   line-height: 1.65;
   white-space: pre-wrap;
 }
+.alternative-wording-option .proposed-change-diff {
+  overflow-wrap: anywhere;
+}
+.proposed-change-diff .revision-added {
+  user-select: text;
+}
+.alternative-wording-option > .dialog-actions {
+  margin-top: 10px;
+}
+.proposed-changes-all {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.proposed-changes-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+@media (pointer: coarse) {
+  .alternative-wording-option > .dialog-actions button,
+  .proposed-changes-all button,
+  .proposed-changes-card button,
+  .document-review-status button {
+    min-height: 44px;
+  }
+}
 .alternative-loading {
   display: flex;
   align-items: center;

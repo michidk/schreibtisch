@@ -20,6 +20,10 @@ import {
   decodeChatMessage,
   type ChatPassage,
 } from '../../modules/documents/chat-passage';
+import {
+  proposedChangesSchema,
+  type Proposal,
+} from '../../modules/documents/document-review';
 import { Markdown } from '../../components/markdown';
 import { Button } from '../../components/ui/button';
 import {
@@ -32,13 +36,51 @@ import {
 import { Input } from '../../components/ui/input';
 
 const toolResultSchema = z.object({ name: z.string().trim().min(1) });
+const proposalSchema = z.object({
+  name: z.literal('proposeChanges'),
+  result: proposedChangesSchema,
+});
 
-function ToolResult({ content }: { content: string }) {
+function proposedChanges(content: string) {
+  try {
+    return proposalSchema.parse(JSON.parse(content)).result;
+  } catch {
+    return null;
+  }
+}
+
+function ToolResult({
+  content,
+  onProposeChanges,
+}: {
+  content: string;
+  onProposeChanges: (proposal: Proposal) => void;
+}) {
   let name: string | null = null;
   try {
     const parsed = toolResultSchema.safeParse(JSON.parse(content));
     if (parsed.success) name = parsed.data.name;
   } catch {}
+  const proposal = proposedChanges(content);
+  if (proposal)
+    return (
+      <div className="proposed-changes-card">
+        <span>
+          {proposal.changes.length === 1
+            ? 'Proposed 1 change'
+            : `Proposed ${proposal.changes.length} changes`}
+        </span>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => onProposeChanges(proposal)}
+        >
+          {proposal.scope === 'document'
+            ? 'Show in document'
+            : 'Review changes'}
+        </Button>
+      </div>
+    );
   return (
     <details>
       <summary className="cursor-pointer">
@@ -67,6 +109,7 @@ export function Chat({
   flush,
   onError,
   invalidate,
+  onProposeChanges,
 }: {
   document: Document;
   passages: ChatPassage[];
@@ -75,6 +118,7 @@ export function Chat({
   flush: () => Promise<void>;
   onError: (message: string) => void;
   invalidate: () => void;
+  onProposeChanges: (proposal: Proposal) => void;
 }) {
   const activeKey = `schreibtisch.chat-active:${document.id}`;
   const draftKey = (id: string | null) =>
@@ -129,6 +173,27 @@ export function Chat({
     queryFn: () => api(`/api/conversations/${conversation}`, chatSchema),
     enabled: !!conversation,
   });
+  // Open a proposal the agent makes while this chat is on screen; older ones stay behind their button.
+  const lastProposal = useRef<{ conversation: string | null; id?: string }>({
+    conversation: null,
+  });
+  const proposeChanges = useRef(onProposeChanges);
+  proposeChanges.current = onProposeChanges;
+  useEffect(() => {
+    if (!query.data) return;
+    const latest = query.data.messages
+      .filter((m) => m.role === 'tool' && proposedChanges(m.content))
+      .pop();
+    const previous = lastProposal.current;
+    lastProposal.current = { conversation, id: latest?.id };
+    const changes = latest && proposedChanges(latest.content);
+    if (
+      changes &&
+      previous.conversation === conversation &&
+      previous.id !== latest.id
+    )
+      proposeChanges.current(changes);
+  }, [query.data, conversation]);
   const create = async (preserveText = false) => {
     const c = await api(
       `/api/documents/${document.id}/conversations`,
@@ -357,7 +422,10 @@ export function Chat({
         {query.data?.messages.map((m) => (
           <div key={m.id} className={`message message-${m.role}`}>
             {m.role === 'tool' ? (
-              <ToolResult content={m.content} />
+              <ToolResult
+                content={m.content}
+                onProposeChanges={onProposeChanges}
+              />
             ) : (
               <>
                 <span className="message-author">

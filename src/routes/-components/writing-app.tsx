@@ -35,6 +35,7 @@ import {
   ContextSkeleton,
 } from '../../components/writing-skeleton';
 import { Chat } from './chat-pane';
+import type { Proposal } from '../../modules/documents/document-review';
 import { useServerUpdates } from '../../lib/use-server-updates';
 import { useCommandShortcuts } from '../../lib/use-command-shortcut';
 import { shortcutActions } from '../../modules/settings/shortcuts';
@@ -1145,6 +1146,10 @@ export function WritingApp() {
               setHistoryVersion(versionId);
               setHistory(true);
             }}
+            onProposeChanges={(proposal) => {
+              editor.current?.proposeChanges(proposal);
+              if (mobile && proposal.scope === 'document') setRight(false);
+            }}
             onAttachNote={(noteId) =>
               void run(async () => {
                 if (!editor.current)
@@ -1382,6 +1387,7 @@ function Context({
   onRevealResource,
   onExpandHistory,
   onAttachNote,
+  onProposeChanges,
   onRevealNote,
   patch,
   flush,
@@ -1398,6 +1404,7 @@ function Context({
   onRevealResource: (path: number[], image: boolean) => void;
   onExpandHistory: (versionId: string | null) => void;
   onAttachNote: (id: string) => void;
+  onProposeChanges: (proposal: Proposal) => void;
   onRevealNote: (id: string) => void;
   patch: (
     patch: Record<string, unknown>,
@@ -1434,6 +1441,7 @@ function Context({
         flush={flush}
         onError={onError}
         invalidate={invalidate}
+        onProposeChanges={onProposeChanges}
       />
     );
   if (tab === 'Notes')

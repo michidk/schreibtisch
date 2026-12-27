@@ -4,6 +4,8 @@ import { api } from '../../lib/api';
 import {
   captureReview,
   attachReview,
+  locateChanges,
+  type Proposal,
   reviewInputSchema,
   reviewResultSchema,
   type ReviewSuggestion,
@@ -23,6 +25,7 @@ export function useDocumentReview(
   const [, update] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [open, setOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<ReviewSuggestion[]>([]);
   const current = useRef(suggestions);
   current.current = suggestions;
@@ -43,8 +46,30 @@ export function useDocumentReview(
     request.current = null;
     current.current.forEach((item) => item.passage.range.unref());
     setSuggestions([]);
+    setOpen(false);
     setBusy(false);
     setMessage('');
+  };
+  const isStale = (item: ReviewSuggestion) => {
+    const range = item.passage.range.current;
+    return !range || editor.api.string(range) !== item.original;
+  };
+  /** Show changes proposed by the chat agent in the same review as document reviews. */
+  const propose = ({ scope, changes }: Proposal) => {
+    if (busy) return;
+    current.current.forEach((item) => item.passage.range.unref());
+    const captured = captureReview(editor);
+    const attached = attachReview(editor, captured, {
+      suggestions: locateChanges(captured, changes),
+    });
+    captured.forEach((item) => item.range.unref());
+    setSuggestions(attached);
+    setMessage(
+      attached.length ? '' : 'These proposed changes no longer match the text.',
+    );
+    // Local proposals are decided in the dialog; document-wide ones are worked through in the text.
+    setOpen(scope === 'local' && attached.length > 0);
+    if (attached.length) onOpen();
   };
   const start = async (mode: z.infer<typeof reviewModeSchema>) => {
     if (busy || current.current.length) return;
@@ -73,6 +98,8 @@ export function useDocumentReview(
             ? 'Suggestions no longer match the text. Run the review again.'
             : 'No changes suggested.',
       );
+      // Document reviews are worked through in the text; only chat proposals use the modal.
+      setOpen(false);
       if (attached.length) onOpen();
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -102,11 +129,10 @@ export function useDocumentReview(
     }
   };
   const annotations: MarginAnnotation[] = suggestions.map((item) => {
-    const range = item.passage.range.current;
-    const stale = !range || editor.api.string(range) !== item.original;
+    const stale = isStale(item);
     return {
       id: item.id,
-      range,
+      range: item.passage.range.current,
       content: (
         <div className="document-review-suggestion">
           <span className="annotation-heading">Suggested edit</span>
@@ -138,9 +164,16 @@ export function useDocumentReview(
     message,
     suggestions,
     annotations,
+    open: open && suggestions.length > 0,
+    isStale,
     accept,
+    acceptAll: () =>
+      current.current
+        .filter((item) => !isStale(item))
+        .forEach((item) => accept(item.id)),
     discard: dismiss,
     start,
+    propose,
     clear,
     changed: () => {
       if (current.current.length) update((value) => value + 1);

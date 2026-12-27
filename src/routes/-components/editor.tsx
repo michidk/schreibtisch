@@ -2,6 +2,8 @@ import { Check, X } from 'lucide-react';
 import { IconButton } from '../../components/icon-button';
 import { Button } from '../../components/ui/button';
 import { useDocumentReview } from './use-document-review';
+import { ProposedChangesDialog } from './proposed-changes-dialog';
+import type { Proposal } from '../../modules/documents/document-review';
 import {
   appendResource,
   type NewDocumentResource,
@@ -78,6 +80,7 @@ import { api, noteSchema } from '../../lib/api';
 
 export type EditorHandle = {
   reviewDocument: (mode: 'corrections' | 'clarity' | 'style') => void;
+  proposeChanges: (proposal: Proposal) => void;
   flush: () => Promise<void>;
   prepareCommand: () => { selection: boolean; link: boolean };
   executeCommand: (command: EditorCommand) => void;
@@ -399,6 +402,7 @@ export function Editor({
           reviewDocument: (mode) => {
             void reviewRef.current.start(mode);
           },
+          proposeChanges: (proposal) => reviewRef.current.propose(proposal),
           appendResource: (resource) => appendResource(editor, resource),
           revealResource: (path, image) => {
             const node = editor.api.node(path)?.[0];
@@ -605,6 +609,16 @@ export function Editor({
               </Button>
             </div>
           )}
+          <ProposedChangesDialog
+            open={documentReview.open}
+            suggestions={documentReview.suggestions}
+            isStale={documentReview.isStale}
+            onAccept={documentReview.accept}
+            onDiscard={documentReview.discard}
+            onAcceptAll={documentReview.acceptAll}
+            onDiscardAll={documentReview.clear}
+            onClose={documentReview.clear}
+          />
           <SelectionActions
             actionRef={selectionActions}
             editor={editor}
@@ -654,7 +668,7 @@ export function Editor({
                 onSaved={onNotesChanged}
                 flush={() => flushDocument.current()}
                 review={review}
-                reviews={documentReview.annotations}
+                reviews={documentReview.open ? [] : documentReview.annotations}
               >
                 {(anchoredNotes) => (
                   <PlateContent

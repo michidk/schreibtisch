@@ -54,6 +54,50 @@ export const reviewResultSchema = z.object({
     )
     .max(40),
 });
+export const proposedChangesSchema = z.object({
+  scope: z
+    .enum(['local', 'document'])
+    .describe(
+      'local: changes to one passage or a few sentences, reviewed in a dialog. document: a review across the whole document, shown inline in the text.',
+    ),
+  changes: z
+    .array(
+      z.object({
+        original: z.string().min(1).max(4000),
+        replacement: z.string().max(4000),
+        reason: z.string().min(1).max(500),
+      }),
+    )
+    .min(1)
+    .max(40),
+});
+export type Proposal = z.infer<typeof proposedChangesSchema>;
+export type ProposedChange = z.infer<
+  typeof proposedChangesSchema
+>['changes'][number];
+
+/**
+ * Assign each change to the only text run that contains its original wording once.
+ * shortcut: a change cannot span formatting boundaries, upgrade when proposals need to cross bold/link runs.
+ */
+export function locateChanges(
+  segments: { id: number; text: string }[],
+  changes: ProposedChange[],
+) {
+  return changes.flatMap((change) => {
+    const matches = segments.filter((segment) =>
+      segment.text.includes(change.original),
+    );
+    const text = matches[0]?.text;
+    return matches.length === 1 &&
+      text &&
+      text.indexOf(change.original) === text.lastIndexOf(change.original) &&
+      change.original !== change.replacement
+      ? [{ ...change, segmentId: matches[0]!.id }]
+      : [];
+  });
+}
+
 export type ReviewSuggestion = z.infer<
   typeof reviewResultSchema
 >['suggestions'][number] &
