@@ -85,7 +85,7 @@ bun scripts/production-smoke.ts
 
 Development uses the same gateway and environment setup as production. The smoke check runs an isolated server to verify authentication, synchronization, save acknowledgements, export, and document lifecycle operations.
 
-Built with React, TanStack Start, Plate, Yjs/Hocuspocus, Bun SQLite/Drizzle, and the Vercel AI SDK. See the [design notes](docs/design.md) and [synchronization plan](docs/superpowers/plans/2026-12-02-synchronization.md) for implementation details.
+Built with React, TanStack Start, Plate, Yjs/Hocuspocus, Bun SQLite/Drizzle, and the Vercel AI SDK.
 
 ## Browser demo
 
