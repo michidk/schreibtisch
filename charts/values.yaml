@@ -1,6 +1,6 @@
 image:
   repository: ghcr.io/michidk/schreibtisch
-  tag: latest
+  tag: '0.1.1'
   digest: ''
   pullPolicy: IfNotPresent
 imagePullSecrets: []

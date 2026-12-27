@@ -14,7 +14,8 @@ kubectl create secret generic schreibtisch-auth \
   --from-literal=secret='a-long-random-session-signing-key' \
   --from-literal=upstream-token='a-different-long-random-token'
 
-helm upgrade --install schreibtisch ./charts \
+helm upgrade --install schreibtisch oci://ghcr.io/michidk/charts/schreibtisch \
+  --version 0.1.1 \
   --set existingSecret=schreibtisch-auth \
   --set image.tag=sha-<commit>
 ```
@@ -22,8 +23,16 @@ helm upgrade --install schreibtisch ./charts \
 Container images are published to `ghcr.io/michidk/schreibtisch` for AMD64 and
 ARM64. Main publishes `main`, `latest`, and `sha-<short commit>` tags; version tags
 publish their matching semver tags. Prefer an immutable `image.digest` for a
-running deployment. CI also uploads the packaged chart as its `helm-chart`
-artifact.
+running deployment. Version tags must match `charts/Chart.yaml`; after the image
+passes its checks and is published, CI publishes the packaged chart to
+`oci://ghcr.io/michidk/charts/schreibtisch`. CI also retains the package as its
+`helm-chart` artifact. The chart's default image tag matches its application
+release; production should override it with an immutable digest.
+
+For lohrit-prod, the sibling `k8s` repository owns the chart version, image digest,
+storage, Secret references, and ingress. Release changes there and let its
+Gatekeeper-approved deployment workflow apply them; do not install this chart
+manually into the production cluster.
 
 For access through an ingress controller:
 

@@ -72,7 +72,12 @@ root filesystem, authentication, and a document surviving a container restart.
 
 The [Helm chart](charts/README.md) includes Hodor authentication, persistent SQLite
 and image storage, optional ingress/TLS, and configuration through an existing
-Secret. Use an immutable image digest when deploying. The application stores AI
+Secret. Tagged releases publish the chart to
+`oci://ghcr.io/michidk/charts/schreibtisch` after the container image succeeds.
+Keep the `v<version>` tag, chart version, app version, and default image tag aligned.
+The sibling `k8s` repository pins the published chart version and immutable image
+digest and owns the production deployment; it does not fetch application source.
+The application stores AI
 provider credentials on the data volume and lets you configure providers in its
 settings.
 
