@@ -1450,7 +1450,7 @@ button:hover {
   border-radius: 6px;
   cursor: default;
 }
-.slash-menu-icon {
+.command-icon {
   display: grid;
   place-items: center;
   flex: none;
@@ -1461,19 +1461,8 @@ button:hover {
   background: var(--background);
   color: var(--muted-foreground);
 }
-.slash-menu [data-highlighted] .slash-menu-icon {
+.slash-menu [data-highlighted] .command-icon {
   color: var(--foreground);
-}
-.slash-menu-label {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.slash-menu kbd {
-  flex: none;
-  font: inherit;
-  font-size: 12px;
-  color: var(--muted-foreground);
 }
 .slash-menu-heading {
   padding: 8px 8px 4px;

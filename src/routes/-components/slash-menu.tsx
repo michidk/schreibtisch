@@ -8,55 +8,12 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from 'react';
-import { useFormatForDisplay, type Hotkey } from '@tanstack/react-hotkeys';
 import {
-  Bold,
-  Code,
-  CodeXml,
-  Command,
-  Heading1,
-  Heading2,
-  Heading3,
-  Image,
-  Italic,
-  Link,
-  List,
-  ListOrdered,
-  MessageSquare,
-  Pilcrow,
-  Quote,
-  Redo2,
-  Sparkles,
-  Strikethrough,
-  Underline,
-  Undo2,
-  type LucideIcon,
-} from 'lucide-react';
-import type { AppCommand } from '../../components/command-palette';
-
-// Short names and icons for the menu; other commands keep their palette label.
-const appearance: Record<string, { icon: LucideIcon; label: string }> = {
-  bold: { icon: Bold, label: 'Bold' },
-  italic: { icon: Italic, label: 'Italic' },
-  underline: { icon: Underline, label: 'Underline' },
-  strikethrough: { icon: Strikethrough, label: 'Strikethrough' },
-  code: { icon: Code, label: 'Inline code' },
-  p: { icon: Pilcrow, label: 'Text' },
-  h1: { icon: Heading1, label: 'Heading 1' },
-  h2: { icon: Heading2, label: 'Heading 2' },
-  h3: { icon: Heading3, label: 'Heading 3' },
-  bullets: { icon: List, label: 'Bullet list' },
-  numbered: { icon: ListOrdered, label: 'Numbered list' },
-  quote: { icon: Quote, label: 'Quote' },
-  'code-block': { icon: CodeXml, label: 'Code block' },
-  undo: { icon: Undo2, label: 'Undo' },
-  redo: { icon: Redo2, label: 'Redo' },
-  'add-resource-Links': { icon: Link, label: 'Link' },
-  'add-resource-Images': { icon: Image, label: 'Image' },
-  write: { icon: Sparkles, label: 'Write with AI' },
-  'ask-ai': { icon: MessageSquare, label: 'Ask AI' },
-};
-const groupLabels: Record<string, string> = { Documents: 'Insert' };
+  CommandRow,
+  commandName,
+  matchCommands,
+  type AppCommand,
+} from '../../components/command-palette';
 
 type PointRef = ReturnType<SlateEditor['api']['pointRef']>;
 
@@ -74,21 +31,6 @@ export function slashQuery(editor: SlateEditor, start: PointRef['current']) {
   const text = editor.api.string({ anchor: start, focus });
   return text.startsWith('/') ? text.slice(1) : null;
 }
-export function matchSlashCommands(commands: AppCommand[], query: string) {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return commands.filter((command) => {
-    const text = [
-      command.label,
-      appearance[command.id]?.label,
-      groupLabels[command.group] ?? command.group,
-      ...(command.keywords ?? []),
-    ]
-      .join(' ')
-      .toLowerCase();
-    return words.every((word) => text.includes(word));
-  });
-}
-
 /** Command suggestions shown at the cursor while a typed "/" is being completed. */
 export function SlashMenu({
   editor,
@@ -108,12 +50,11 @@ export function SlashMenu({
   onRun: (command: AppCommand) => void;
   onClose: () => void;
 }) {
-  const format = useFormatForDisplay();
   const query = useEditorSelector(
     (editor) => slashQuery(editor, start.current),
     [start],
   );
-  const matches = query === null ? [] : matchSlashCommands(commands, query);
+  const matches = query === null ? [] : matchCommands(commands, query);
   const [index, setIndex] = useState(0);
   const active = Math.min(index, matches.length - 1);
   useEffect(() => setIndex(0), [query]);
@@ -173,42 +114,33 @@ export function SlashMenu({
             aria-label="Commands"
           >
             <span className="sr-only" role="status">
-              {appearance[matches[active]!.id]?.label ?? matches[active]!.label}
-              , {active + 1} of {matches.length}
+              {commandName(matches[active]!)}, {active + 1} of {matches.length}
             </span>
             <div role="listbox" aria-label="Commands">
-              {matches.map((command, position) => {
-                const Icon = appearance[command.id]?.icon ?? Command;
-                return (
-                  <Fragment key={command.id}>
-                    {command.group !== matches[position - 1]?.group && (
-                      <div className="slash-menu-heading">
-                        {groupLabels[command.group] ?? command.group}
-                      </div>
-                    )}
-                    <div
-                      id={`slash-option-${position}`}
-                      role="option"
-                      aria-selected={position === active}
-                      data-highlighted={position === active ? '' : undefined}
-                      onPointerMove={() => setIndex(position)}
-                      // Keep the cursor in the document.
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => onRun(command)}
-                    >
-                      <span className="slash-menu-icon" aria-hidden="true">
-                        <Icon size={15} />
-                      </span>
-                      <span className="slash-menu-label">
-                        {appearance[command.id]?.label ?? command.label}
-                      </span>
-                      {shortcuts[command.id] && (
-                        <kbd>{format(shortcuts[command.id] as Hotkey)}</kbd>
-                      )}
-                    </div>
-                  </Fragment>
-                );
-              })}
+              {matches.map((command, position) => (
+                <Fragment key={command.id}>
+                  {/* Search results are ranked, so sections only show before typing. */}
+                  {!query && command.group !== matches[position - 1]?.group && (
+                    <div className="slash-menu-heading">{command.group}</div>
+                  )}
+                  <div
+                    id={`slash-option-${position}`}
+                    role="option"
+                    aria-selected={position === active}
+                    data-highlighted={position === active ? '' : undefined}
+                    onPointerMove={() => setIndex(position)}
+                    // Keep the cursor in the document.
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => onRun(command)}
+                  >
+                    <CommandRow
+                      command={command}
+                      shortcut={shortcuts[command.id]}
+                      short
+                    />
+                  </div>
+                </Fragment>
+              ))}
             </div>
           </Popover.Popup>
         </Popover.Positioner>

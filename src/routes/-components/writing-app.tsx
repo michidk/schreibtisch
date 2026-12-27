@@ -537,7 +537,7 @@ export function WritingApp() {
       id: `add-resource-${kind}`,
       label:
         kind === 'Links' ? 'Add link to document' : 'Add image to document',
-      group: 'Documents',
+      group: 'Insert',
       disabled: !document,
       run: () => addResource(kind, true),
     })),
@@ -615,6 +615,22 @@ export function WritingApp() {
         (command && !commandSelection.selection && !commandSelection.link),
       run: () => editor.current?.executeCommand('link'),
     },
+    {
+      id: 'table',
+      label: 'Insert table',
+      group: 'Insert',
+      keywords: ['grid', 'rows', 'columns'],
+      disabled: !document || !editor.current,
+      run: () => editor.current?.executeCommand('table'),
+    },
+    {
+      id: 'embed',
+      label: 'Insert embed',
+      group: 'Insert',
+      keywords: ['youtube', 'video', 'gist', 'github'],
+      disabled: !document || !editor.current,
+      run: () => editor.current?.executeCommand('embed'),
+    },
     ...activeProjects.flatMap<AppCommand>((project) => [
       {
         id: `project-${project.id}`,
@@ -661,13 +677,8 @@ export function WritingApp() {
     })),
   ];
   // Editor commands offered after typing "/" in the document.
-  const slashCommands = ['Formatting', 'Documents', 'Notes', 'AI'].flatMap(
-    (group) =>
-      commands.filter(
-        (item) =>
-          item.group === group &&
-          (group !== 'Documents' || item.id.startsWith('add-resource-')),
-      ),
+  const slashCommands = ['Formatting', 'Insert', 'Notes', 'AI'].flatMap(
+    (group) => commands.filter((item) => item.group === group),
   );
   const formatHotkey = useFormatForDisplay();
   const shortcuts = useCommandShortcuts(

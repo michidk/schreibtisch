@@ -3,6 +3,7 @@ import { toggleList } from '@platejs/list';
 import { toggleCodeBlock, unwrapCodeBlock } from '@platejs/code-block';
 import { YHistoryEditor } from '@slate-yjs/core';
 import { deserializeMd } from '@platejs/markdown';
+import { insertTable } from '@platejs/table';
 
 export const formattingCommands = [
   { id: 'bold', label: 'Toggle bold' },
@@ -30,7 +31,15 @@ export const selectionCommands = [
 ] as const;
 export type SelectionCommand = (typeof selectionCommands)[number]['id'];
 export type EditorCommand =
-  FormattingCommand | SelectionCommand | 'link' | 'write';
+  FormattingCommand | SelectionCommand | 'link' | 'write' | 'table' | 'embed';
+/** Inserts an empty table with a header row below the cursor and moves into it. */
+export function insertDocumentTable(editor: SlateEditor) {
+  insertTable(
+    editor,
+    { rowCount: 3, colCount: 3, header: true },
+    { select: true },
+  );
+}
 /** Inserts Markdown at the cursor; a single paragraph joins the current one. */
 export function insertMarkdown(editor: SlateEditor, text: string) {
   editor.tf.insertFragment(deserializeMd(editor, text));

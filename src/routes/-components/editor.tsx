@@ -29,6 +29,7 @@ import {
 } from '../../modules/documents/chat-context';
 import {
   formatSelection,
+  insertDocumentTable,
   slashOpensCommands,
   type EditorCommand,
 } from '../../modules/documents/editor-commands';
@@ -562,6 +563,15 @@ export function Editor({
               // Keep selected text; the new text goes after it.
               editor.tf.collapse({ edge: 'end' });
               setWriting(true);
+              return;
+            }
+            if (command === 'embed') {
+              openEmbed();
+              return;
+            }
+            if (command === 'table') {
+              insertDocumentTable(editor);
+              editor.tf.focus();
               return;
             }
             if (command === 'link') {

@@ -55,6 +55,8 @@ export const shortcutActions: ShortcutAction[] = [
     group: 'Formatting',
     editor: true,
   },
+  { id: 'table', label: 'Insert table', group: 'Insert', editor: true },
+  { id: 'embed', label: 'Insert embed', group: 'Insert', editor: true },
   ...selectionCommands.map((command) => ({
     id: command.id,
     label: command.label,

@@ -3,13 +3,12 @@ import {
   createDocumentEditor,
   toMarkdown,
 } from '../src/modules/documents/schema';
-import {
-  matchSlashCommands,
-  slashQuery,
-} from '../src/routes/-components/slash-menu';
+import { slashQuery } from '../src/routes/-components/slash-menu';
+import { matchCommands } from '../src/components/command-palette';
 import {
   formatSelection,
   formattingCommands,
+  insertDocumentTable,
   insertMarkdown,
   slashOpensCommands,
 } from '../src/modules/documents/editor-commands';
@@ -88,8 +87,10 @@ test('the inline menu follows the text typed after the slash and filters command
     run: () => {},
   }));
   expect(
-    matchSlashCommands(commands, 'head 2').map((command) => command.id),
-  ).toEqual(['h2']);
+    matchCommands(commands, 'heading 2').map((command) => command.id)[0],
+  ).toBe('h2');
+  expect(matchCommands(commands, 'zzz')).toEqual([]);
+  expect(matchCommands(commands, '')).toEqual(commands);
   editor.tf.select({ path: [0, 0], offset: 1 });
   expect(slashQuery(editor, start.current)).toBeNull();
   start.unref();
@@ -106,4 +107,18 @@ test('AI-written Markdown joins a paragraph mid-text and keeps block formatting 
   editor.tf.select(editor.api.end([])!);
   insertMarkdown(editor, '## Heading\n\nBody');
   expect(toMarkdown(editor)).toContain('line.Outro.\n\n## Heading\n\nBody');
+});
+
+test('the table command inserts an editable table with a header row', () => {
+  const editor = createDocumentEditor([
+    { type: 'p', children: [{ text: 'Before' }] },
+  ]);
+  editor.tf.select({ path: [0, 0], offset: 6 });
+  insertDocumentTable(editor);
+  const table = editor.children.find((node) => node.type === 'table')!;
+  expect(table.children).toHaveLength(3);
+  expect(JSON.stringify(table.children[0])).toContain('"type":"th"');
+  expect(editor.api.string([0])).toBe('Before');
+  editor.tf.insertText('Name');
+  expect(toMarkdown(editor)).toContain('| Name |');
 });
