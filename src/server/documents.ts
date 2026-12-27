@@ -10,6 +10,10 @@ import {
 } from '../modules/documents/text-highlight';
 import { Hocuspocus, type Document } from '@hocuspocus/server';
 import { bindDocument } from '../modules/documents/binding';
+import {
+  createUndoHistory,
+  type UndoAction,
+} from '../modules/documents/undo-history';
 import * as Y from 'yjs';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -35,6 +39,21 @@ function parseRoom(name: string) {
 export function createCollaboration(store: Store) {
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const lastCheckpoint = new Map<string, number>();
+  const histories = new WeakMap<
+    Document,
+    ReturnType<typeof createUndoHistory>
+  >();
+  const retained = new Map<Document, ReturnType<typeof setTimeout>>();
+  const expired = new WeakSet<Document>();
+  let closing = false;
+  const historyFor = (document: Document) => {
+    let history = histories.get(document);
+    if (!history) {
+      history = createUndoHistory(document);
+      histories.set(document, history);
+    }
+    return history;
+  };
   const commit = (document: Document) => {
     const { id, generation } = parseRoom(document.name),
       d = store.row(id);
@@ -66,6 +85,28 @@ export function createCollaboration(store: Store) {
       if (d.archived || d.generation !== generation)
         throw new Error('Document no longer available');
       Y.applyUpdate(document, d.state);
+      historyFor(document);
+    },
+    async beforeUnloadDocument({ document }) {
+      if (closing || expired.has(document) || retained.has(document)) return;
+      const history = historyFor(document).read();
+      if (!history.undo.length && !history.redo.length) return;
+      document.addDirectConnection();
+      const timer = setTimeout(
+        () => {
+          retained.delete(document);
+          expired.add(document);
+          document.removeDirectConnection();
+          void hocuspocus.unloadDocument(document);
+        },
+        30 * 60 * 1000,
+      );
+      timer.unref();
+      retained.set(document, timer);
+    },
+    async onDisconnect({ document }) {
+      expired.delete(document);
+      retained.get(document)?.refresh();
     },
     async onStoreDocument({ document }) {
       const key = parseRoom(document.name);
@@ -88,7 +129,9 @@ export function createCollaboration(store: Store) {
         throw e;
       }
     },
-    async onChange({ documentName }) {
+    async onChange({ documentName, document }) {
+      expired.delete(document);
+      retained.get(document)?.refresh();
       const { id } = parseRoom(documentName);
       const now = Date.now();
       if (!lastCheckpoint.has(id)) lastCheckpoint.set(id, now);
@@ -116,10 +159,30 @@ export function createCollaboration(store: Store) {
         return;
       }
       const message = z
-        .object({ type: z.literal('flush'), requestId: z.string().max(100) })
+        .object({
+          type: z.enum(['flush', 'undo', 'redo']),
+          requestId: z.string().min(1).max(100),
+        })
         .safeParse(input);
       if (!message.success) return;
       try {
+        if (message.data.type !== 'flush') {
+          const { id, generation } = parseRoom(document.name);
+          const result = await changeHistory({
+            id,
+            generation,
+            action: message.data.type,
+            operationId: message.data.requestId,
+          });
+          connection.sendStateless(
+            JSON.stringify({
+              type: 'history-result',
+              requestId: message.data.requestId,
+              ...result,
+            }),
+          );
+          return;
+        }
         const receipt = commit(document);
         connection.sendStateless(
           JSON.stringify({
@@ -156,7 +219,9 @@ export function createCollaboration(store: Store) {
   ) => {
     const connection = await openDocument(id, generation);
     const document = connection.document!;
-    const binding = bindDocument(document);
+    const binding = historyFor(document).withoutSaving(() =>
+      bindDocument(document),
+    );
     try {
       return fn(binding.editor, document, binding.flush, binding.origin);
     } finally {
@@ -164,10 +229,65 @@ export function createCollaboration(store: Store) {
       await connection.disconnect();
     }
   };
+  const changeHistory = async (input: {
+    id: string;
+    generation: number;
+    action: UndoAction;
+    operationId: string;
+    expectedRevision?: number;
+  }) => {
+    const connection = await openDocument(input.id, input.generation);
+    const document = connection.document!;
+    try {
+      const current = commit(document);
+      const operations = document.getMap('operations');
+      const key = `history:${input.operationId}`;
+      const prior = operations.get(key) as
+        { action: UndoAction; status: 'applied' | 'empty' } | undefined;
+      if (prior) {
+        if (prior.action !== input.action)
+          throw new AppError(409, 'Undo/redo request ID was already used');
+        return { status: prior.status, duplicate: true, ...current };
+      }
+      if (
+        input.expectedRevision !== undefined &&
+        current.commitRevision !== input.expectedRevision
+      )
+        return { status: 'conflict' as const, ...current };
+      const history = historyFor(document);
+      const available = history.read()[input.action].length > 0;
+      if (available) store.checkpoint(input.id, `Before ${input.action}`);
+      const status = history.apply(input.action)
+        ? ('applied' as const)
+        : ('empty' as const);
+      operations.set(key, { action: input.action, status });
+      const receipt = commit(document);
+      if (status === 'applied') {
+        store.checkpoint(input.id, input.action === 'undo' ? 'Undo' : 'Redo');
+        store.emit('documents', input.id);
+      }
+      return { status, ...receipt };
+    } finally {
+      await connection.disconnect();
+    }
+  };
   return {
     hocuspocus,
     commit,
     openDocument,
+    changeHistory,
+    async readUndoHistory(id: string, generation: number) {
+      const connection = await openDocument(id, generation);
+      const document = connection.document!;
+      try {
+        return {
+          ...historyFor(document).read(),
+          revision: commit(document).commitRevision,
+        };
+      } finally {
+        await connection.disconnect();
+      }
+    },
     async highlightText(
       id: string,
       generation: number,
@@ -228,12 +348,14 @@ export function createCollaboration(store: Store) {
           const nodes = withBlockIds(fromMarkdown(markdown));
           commit(doc);
           store.checkpoint(passage.documentId, 'Before AI passage edit');
-          doc.transact(() => {
-            editor.tf.select(range);
-            editor.tf.insertFragment(nodes);
-            flush();
-            operations.set(operationId, { at: Date.now() });
-          }, origin);
+          historyFor(doc).capture('AI passage edit', () =>
+            doc.transact(() => {
+              editor.tf.select(range);
+              editor.tf.insertFragment(nodes);
+              flush();
+              operations.set(operationId, { at: Date.now() });
+            }, origin),
+          );
           const receipt = commit(doc);
           store.checkpoint(passage.documentId, 'AI passage edit');
           store.emit('documents', passage.documentId);
@@ -269,15 +391,17 @@ export function createCollaboration(store: Store) {
             return { status: 'conflict', blocks: editor.children };
           store.checkpoint(input.id, 'Before AI edit');
           const nodes = withBlockIds(fromMarkdown(input.markdown));
-          doc.transact(() => {
-            if (input.mode === 'replace') {
-              editor.tf.removeNodes({ at: [index] });
-              editor.tf.insertNodes(nodes, { at: [index] });
-            } else
-              editor.tf.insertNodes(nodes, { at: [editor.children.length] });
-            flush();
-            operations.set(input.operationId, { at: Date.now() });
-          }, origin);
+          historyFor(doc).capture('AI edit', () =>
+            doc.transact(() => {
+              if (input.mode === 'replace') {
+                editor.tf.removeNodes({ at: [index] });
+                editor.tf.insertNodes(nodes, { at: [index] });
+              } else
+                editor.tf.insertNodes(nodes, { at: [editor.children.length] });
+              flush();
+              operations.set(input.operationId, { at: Date.now() });
+            }, origin),
+          );
           const receipt = commit(doc);
           store.checkpoint(input.id, 'AI edit');
           store.emit('documents', input.id);
@@ -307,12 +431,19 @@ export function createCollaboration(store: Store) {
       }
     },
     async close() {
+      closing = true;
+      for (const [document, timer] of retained) {
+        clearTimeout(timer);
+        document.removeDirectConnection();
+      }
+      retained.clear();
       for (const timer of timers.values()) clearTimeout(timer);
       hocuspocus.closeConnections();
       for (const doc of hocuspocus.documents.values()) {
         try {
           commit(doc);
         } catch {}
+        histories.get(doc)?.destroy();
       }
       hocuspocus.flushPendingStores();
       await hocuspocus.hooks('onDestroy', { instance: hocuspocus });

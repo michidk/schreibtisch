@@ -46,6 +46,7 @@ import { addReference, addReferenceSchema } from './references';
 import { readSource, searchWeb } from './network';
 import { generateConversationTitle } from './chat-titles';
 import { createHistoryTools } from './ai-history';
+import { createUndoTools } from './ai-undo';
 import { createDocumentTools, documentSourceInstructions } from './ai-document';
 import { cancelQueuedRun, moveQueuedRun } from './chat-queue';
 
@@ -117,6 +118,13 @@ export function createAI(store: Store, sync: Collaboration, dataDir: string) {
       return d;
     };
     return {
+      ...createUndoTools({
+        sync,
+        documentId,
+        runId,
+        generation: () => generation,
+        assertCurrent,
+      }),
       ...createDocumentTools({
         sync,
         documentId,

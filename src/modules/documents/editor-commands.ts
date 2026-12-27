@@ -23,6 +23,21 @@ export const formattingCommands = [
   { id: 'redo', label: 'Redo' },
 ] as const;
 export type FormattingCommand = (typeof formattingCommands)[number]['id'];
+export function historyShortcut(event: {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+  isComposing?: boolean;
+}): 'undo' | 'redo' | undefined {
+  if (event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey))
+    return;
+  const key = event.key.toLowerCase();
+  if (key === 'z') return event.shiftKey ? 'redo' : 'undo';
+  if (key === 'y' && event.ctrlKey && !event.metaKey && !event.shiftKey)
+    return 'redo';
+}
 export const selectionCommands = [
   { id: 'note', label: 'Add note to selection' },
   { id: 'alternatives', label: 'Alternative wording' },

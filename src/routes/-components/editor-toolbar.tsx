@@ -331,6 +331,8 @@ export function EditorToolbar({
         disabled={!ready}
         aria-label="Undo"
         title="Undo"
+        description="Undo the latest shared document edit, including agent changes. Requires a connection."
+        shortcut="Ctrl/Cmd+Z"
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => formatSelection(editor, 'undo')}
       >
@@ -342,6 +344,8 @@ export function EditorToolbar({
         disabled={!ready}
         aria-label="Redo"
         title="Redo"
+        description="Redo the latest undone document edit, including agent changes. Requires a connection."
+        shortcut="Ctrl/Cmd+Shift+Z"
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => formatSelection(editor, 'redo')}
       >

@@ -1,5 +1,6 @@
 import { createSlateEditor } from 'platejs';
 import { BaseYjsPlugin } from '@platejs/yjs';
+import { YHistoryEditor } from '@slate-yjs/core';
 import type * as Y from 'yjs';
 import { documentPlugins, withBlockIds } from './schema';
 
@@ -32,6 +33,8 @@ export function bindDocument(document: Y.Doc) {
     call('flushLocalChanges');
   };
   call('connect');
+  if (YHistoryEditor.isYHistoryEditor(editor))
+    editor.undoManager.trackedOrigins.clear();
   flush();
   return {
     editor,
@@ -39,6 +42,7 @@ export function bindDocument(document: Y.Doc) {
     flush,
     disconnect: () => {
       call('disconnect');
+      if (YHistoryEditor.isYHistoryEditor(editor)) editor.undoManager.destroy();
       editor.getOptions(BaseYjsPlugin).awareness?.destroy();
     },
   };

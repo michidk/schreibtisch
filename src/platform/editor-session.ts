@@ -2,6 +2,8 @@ import { YjsPlugin } from '@platejs/yjs/react';
 import { HocuspocusProviderWrapper } from '@platejs/yjs';
 import { observeSyncConnection } from '../modules/documents/sync-connection';
 import { SaveTracker } from '../modules/documents/save-tracker';
+import { YHistoryEditor, YjsEditor } from '@slate-yjs/core';
+import type { UndoAction } from '../modules/documents/undo-history';
 import type { SlateEditor } from 'platejs';
 import type * as Y from 'yjs';
 import { z } from 'zod';
@@ -57,6 +59,51 @@ export function openSession({
   let timer: ReturnType<typeof setTimeout>;
   let provider: HocuspocusProviderWrapper['provider'] | undefined;
   let stopObserving: (() => void) | undefined;
+  let historyQueue = Promise.resolve();
+  const historyRequests = new Map<
+    string,
+    { resolve: () => void; reject: (error: Error) => void }
+  >();
+  const history = (action: UndoAction) => {
+    const request = historyQueue.then(async () => {
+      if (YjsEditor.isYjsEditor(editor)) YjsEditor.flushLocalChanges(editor);
+      await flush();
+      if (!provider?.isSynced || disposed)
+        throw new Error('Reconnect before undoing or redoing changes.');
+      const requestId = crypto.randomUUID();
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          historyRequests.delete(requestId);
+          reject(
+            new Error(
+              'Undo/redo was not confirmed. Inspect the document before retrying.',
+            ),
+          );
+        }, 10000);
+        const finish = (error?: Error) => {
+          clearTimeout(timer);
+          historyRequests.delete(requestId);
+          if (error) reject(error);
+          else resolve();
+        };
+        historyRequests.set(requestId, {
+          resolve: () => finish(),
+          reject: (error) => finish(error),
+        });
+        try {
+          provider!.sendStateless(JSON.stringify({ type: action, requestId }));
+        } catch (error) {
+          finish(
+            error instanceof Error
+              ? error
+              : new Error('Undo/redo request could not be sent.'),
+          );
+        }
+      });
+    });
+    historyQueue = request.catch(() => {});
+    return request;
+  };
   const waiting = new Map<
     string,
     {
@@ -138,10 +185,26 @@ export function openSession({
       if (!(wrapper instanceof HocuspocusProviderWrapper))
         throw new Error('Collaboration provider unavailable');
       provider = wrapper.provider;
+      if (YHistoryEditor.isYHistoryEditor(editor)) {
+        editor.undoManager.clear();
+        editor.undoManager.trackedOrigins.clear();
+        const requestHistory = (action: UndoAction) => {
+          void history(action).catch((error: Error) => {
+            if (!disposed) callbacks.onError(error.message);
+          });
+        };
+        editor.undo = () => requestHistory('undo');
+        editor.redo = () => requestHistory('redo');
+      }
       provider.on('stateless', ({ payload }: { payload: string }) => {
         const parsed = z
           .discriminatedUnion('type', [
             z.object({ type: z.literal('saved'), requestId: z.string() }),
+            z.object({
+              type: z.literal('history-result'),
+              requestId: z.string(),
+              status: z.enum(['applied', 'empty', 'conflict']),
+            }),
             z.object({ type: z.literal('save-error'), message: z.string() }),
           ])
           .safeParse(
@@ -162,6 +225,17 @@ export function openSession({
             w.reject(new Error(parsed.data.message));
           }
           waiting.clear();
+          for (const request of historyRequests.values())
+            request.reject(new Error(parsed.data.message));
+          return;
+        }
+        if (parsed.data.type === 'history-result') {
+          const request = historyRequests.get(parsed.data.requestId);
+          if (parsed.data.status === 'conflict')
+            request?.reject(
+              new Error('The document changed. Inspect it before retrying.'),
+            );
+          else request?.resolve();
           return;
         }
         tracker.acknowledge(parsed.data.requestId);
@@ -183,6 +257,12 @@ export function openSession({
           callbacks.onConnectionChange(false);
           clearTimeout(timer);
           tracker.reconnect();
+          for (const request of historyRequests.values())
+            request.reject(
+              new Error(
+                'The document disconnected before undo/redo was confirmed.',
+              ),
+            );
           for (const wait of waiting.values())
             wait.reject(new Error('The document disconnected before saving.'));
           callbacks.onStatus('Offline');
@@ -192,10 +272,13 @@ export function openSession({
   return {
     ready,
     flush,
+    history,
     dispose: () => {
       disposed = true;
       clearTimeout(timer);
       stopObserving?.();
+      for (const request of historyRequests.values())
+        request.reject(new Error('Editor closed'));
       for (const w of waiting.values()) {
         clearTimeout(w.timer);
         w.reject(new Error('Editor closed'));

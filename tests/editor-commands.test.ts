@@ -7,11 +7,42 @@ import { slashQuery } from '../src/routes/-components/slash-menu';
 import { matchCommands } from '../src/components/command-palette';
 import {
   formatSelection,
+  historyShortcut,
   formattingCommands,
   insertDocumentTable,
   insertMarkdown,
   slashOpensCommands,
 } from '../src/modules/documents/editor-commands';
+
+test('document undo shortcuts support Ctrl/Cmd+Z and redo without intercepting composition or ordinary typing', () => {
+  const event = {
+    key: 'z',
+    ctrlKey: true,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+  };
+  expect(historyShortcut(event)).toBe('undo');
+  expect(historyShortcut({ ...event, ctrlKey: false, metaKey: true })).toBe(
+    'undo',
+  );
+  expect(historyShortcut({ ...event, key: 'Z', shiftKey: true })).toBe('redo');
+  expect(
+    historyShortcut({
+      ...event,
+      ctrlKey: false,
+      metaKey: true,
+      shiftKey: true,
+    }),
+  ).toBe('redo');
+  expect(historyShortcut({ ...event, key: 'y' })).toBe('redo');
+  expect(
+    historyShortcut({ ...event, key: 'y', ctrlKey: false, metaKey: true }),
+  ).toBeUndefined();
+  expect(historyShortcut({ ...event, isComposing: true })).toBeUndefined();
+  expect(historyShortcut({ ...event, ctrlKey: false })).toBeUndefined();
+  expect(historyShortcut({ ...event, altKey: true })).toBeUndefined();
+});
 
 test('palette formatting uses the saved selection after typing before it', () => {
   const editor = createDocumentEditor([

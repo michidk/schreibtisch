@@ -37,6 +37,7 @@ import {
 } from '../../modules/documents/chat-context';
 import {
   formatSelection,
+  historyShortcut,
   insertDocumentTable,
   slashOpensCommands,
   type EditorCommand,
@@ -1008,6 +1009,16 @@ export function Editor({
                     )}
                     className="document-content"
                     onKeyDownCapture={(event) => {
+                      const action = historyShortcut({
+                        ...event,
+                        isComposing: event.nativeEvent.isComposing,
+                      });
+                      if (action) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        formatSelection(editor, action);
+                        return;
+                      }
                       if (!slashKeys.current?.(event)) return;
                       event.preventDefault();
                       event.stopPropagation();
