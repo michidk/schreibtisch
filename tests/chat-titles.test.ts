@@ -147,7 +147,7 @@ test('a manual rename wins over an in-flight generated title, even when it match
   );
 });
 
-test('missing title configuration never falls back to the expensive chat model; failures leave the chat intact', async () => {
+test('explicitly disabled chat titles never request a model; failures leave the chat intact', async () => {
   let requests = 0;
   await fixture(
     async () => {
@@ -159,7 +159,7 @@ test('missing title configuration never falls back to the expensive chat model; 
       expect(requests).toBe(1);
       const config = readProviderConfiguration(store);
       const legacy = JSON.parse(JSON.stringify(config.value));
-      delete legacy.tasks.chatTitle;
+      legacy.tasks.chatTitle = { providerId: '', model: '', disabled: true };
       store.db
         .update(settings)
         .set({ value: JSON.stringify(legacy) })
@@ -168,6 +168,7 @@ test('missing title configuration never falls back to the expensive chat model; 
       expect(readProviderConfiguration(store).value.tasks.chatTitle).toEqual({
         providerId: '',
         model: '',
+        disabled: true,
       });
       await generateConversationTitle(store, id, new AbortController().signal);
       expect(requests).toBe(1);

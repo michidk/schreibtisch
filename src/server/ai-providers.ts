@@ -17,6 +17,8 @@ import { readAISettings } from './settings';
 import {
   aiConfigurationSchema,
   providerSchema,
+  taskAssignment,
+  taskNames,
   type AITask,
   type AIConfiguration,
   type saveAIConfigurationSchema,
@@ -112,7 +114,8 @@ export function saveProviderConfiguration(
   const ids = new Set(input.value.providers.map((provider) => provider.id));
   if (ids.size !== input.value.providers.length)
     throw new AppError(400, 'Provider identifiers must be unique.');
-  for (const [task, assignment] of Object.entries(input.value.tasks)) {
+  for (const task of taskNames) {
+    const assignment = taskAssignment(input.value, task);
     if (!assignment.providerId) continue;
     const provider = input.value.providers.find(
       (provider) => provider.id === assignment.providerId,
@@ -128,6 +131,23 @@ export function saveProviderConfiguration(
         'Images and transcription require an OpenAI-compatible provider.',
       );
   }
+  if (
+    input.value.refineVoice &&
+    (!taskAssignment(input.value, 'transcription').providerId ||
+      !taskAssignment(input.value, 'voiceRefinement').providerId)
+  )
+    throw new AppError(
+      400,
+      'Configure transcription and a writing model before enabling voice cleanup.',
+    );
+  if (
+    input.value.automaticKnowledge &&
+    !taskAssignment(input.value, 'distillation').providerId
+  )
+    throw new AppError(
+      400,
+      'Configure a document knowledge model before enabling automatic refresh.',
+    );
   const savedSecrets = secrets();
   for (const provider of input.value.providers) {
     const previous = current.value.providers.find(
@@ -142,6 +162,14 @@ export function saveProviderConfiguration(
         400,
         'Enter a new API key when changing a provider address.',
       );
+    if (
+      taskNames.some(
+        (task) => taskAssignment(input.value, task).providerId === provider.id,
+      ) &&
+      !input.keys[provider.id] &&
+      !credential(provider)
+    )
+      throw new AppError(400, `Enter an API key for ${provider.name}.`);
     if (input.keys[provider.id])
       savedSecrets[provider.id] = {
         baseURL: provider.baseURL,
@@ -170,7 +198,7 @@ export function saveProviderConfiguration(
 }
 export function taskConnection(store: Store, task: AITask) {
   const config = readProviderConfiguration(store).value;
-  const assignment = config.tasks[task];
+  const assignment = taskAssignment(config, task);
   const provider = config.providers.find(
     (provider) => provider.id === assignment.providerId,
   );

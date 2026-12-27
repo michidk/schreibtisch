@@ -3292,8 +3292,20 @@ pre,
 .provider-task {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
-.provider-task > strong {
+.provider-task > strong,
+.provider-task-status {
   grid-column: 1 / -1;
+}
+.provider-task-status {
+  overflow-wrap: anywhere;
+}
+.provider-overrides-toggle {
+  justify-self: start;
+  max-width: 100%;
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
+  text-align: start;
 }
 .knowledge-terms-title {
   margin-top: 24px;

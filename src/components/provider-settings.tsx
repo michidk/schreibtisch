@@ -7,10 +7,14 @@ import {
   publicAIConfigurationSchema,
   taskNames,
   taskLabels,
+  taskAssignment,
+  writingTasks,
+  type AITask,
 } from '../modules/ai/config';
 import type { z } from 'zod';
 import { Button } from './ui/button';
 import { IconButton } from './icon-button';
+import { ActionTooltip } from './action-tooltip';
 
 export function ProviderSettings() {
   const section = useRef<HTMLElement>(null);
@@ -36,11 +40,11 @@ export function ProviderSettings() {
   }, [fetching, query.isPending]);
   return (
     <section ref={section} className="settings-section" id="ai-providers">
-      <h2>AI providers and tasks</h2>
+      <h2>AI setup</h2>
       <p>
-        Choose an API server and model for each task. Codex and Claude models
-        can use your existing gateway. Transcription needs a provider that
-        supports audio transcription.
+        Choose one writing model for chat, autocomplete, editing, chat titles,
+        voice cleanup, and document knowledge. Images and dictation need their
+        own supported models. Individual writing overrides are optional.
       </p>
       {query.isPending && <p>Loading providers…</p>}
       {query.error && <p role="alert">{query.error.message}</p>}
@@ -60,6 +64,113 @@ function ProviderForm({
   const [keys, setKeys] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [showOverrides, setShowOverrides] = useState(false);
+  const configured = (task: AITask) => {
+    const assignment = taskAssignment(value, task);
+    return (
+      !!assignment.model &&
+      value.providers.some(
+        (provider) => provider.id === assignment.providerId,
+      ) &&
+      !!(
+        config.credentials[assignment.providerId] || keys[assignment.providerId]
+      )
+    );
+  };
+  const missing = taskNames.filter(
+    (task) => !value.tasks[task].disabled && !configured(task),
+  );
+  const overrides = writingTasks.filter(
+    (task) => value.tasks[task].providerId || value.tasks[task].disabled,
+  );
+  const disabled = taskNames.filter((task) => value.tasks[task].disabled);
+  const renderTask = (task: AITask) => {
+    const assignment = value.tasks[task];
+    const inherits = writingTasks.some((writingTask) => writingTask === task);
+    const shared = inherits && !assignment.providerId && !assignment.disabled;
+    return (
+      <div className="provider-task" key={task}>
+        <strong>
+          {task === 'chat' ? 'Writing AI · shared default' : taskLabels[task]}
+        </strong>
+        <label>
+          Provider
+          <SelectField
+            aria-label={`${taskLabels[task]} provider`}
+            value={assignment.disabled ? '@disabled' : assignment.providerId}
+            onValueChange={(providerId) =>
+              setValue((old) => ({
+                ...old,
+                tasks: {
+                  ...old.tasks,
+                  [task]: {
+                    providerId: providerId === '@disabled' ? '' : providerId,
+                    model: providerId ? old.tasks[task].model : '',
+                    ...(providerId === '@disabled' ? { disabled: true } : {}),
+                  },
+                },
+              }))
+            }
+            options={[
+              {
+                value: '',
+                label: inherits ? 'Use shared writing model' : 'Not configured',
+              },
+              ...(inherits
+                ? [{ value: '@disabled', label: 'Turn off this feature' }]
+                : []),
+              ...value.providers
+                .filter(
+                  (provider) =>
+                    !['image', 'transcription'].includes(task) ||
+                    provider.protocol !== 'anthropic',
+                )
+                .map((provider) => ({
+                  value: provider.id,
+                  label: provider.name,
+                })),
+            ]}
+          />
+        </label>
+        <label>
+          Model
+          <input
+            className="field"
+            aria-label={`${taskLabels[task]} model`}
+            value={shared ? '' : assignment.model}
+            disabled={!assignment.providerId || assignment.disabled}
+            placeholder={
+              shared
+                ? value.tasks.chat.model || 'Choose a writing model first'
+                : ''
+            }
+            onChange={(event) =>
+              setValue((old) => ({
+                ...old,
+                tasks: {
+                  ...old.tasks,
+                  [task]: { ...old.tasks[task], model: event.target.value },
+                },
+              }))
+            }
+          />
+        </label>
+        <p className="pane-hint provider-task-status">
+          {assignment.disabled
+            ? 'Explicitly turned off.'
+            : shared
+              ? 'Follows the shared writing provider and model automatically.'
+              : task === 'chat'
+                ? 'All writing features use this unless you choose an override below.'
+                : task === 'image'
+                  ? 'Requires image generation and image editing support, not a text model.'
+                  : task === 'transcription'
+                    ? 'Requires an audio transcription model and /audio/transcriptions support.'
+                    : 'Uses this provider and model instead of the shared writing default.'}
+        </p>
+      </div>
+    );
+  };
   const updateProvider = (
     id: string,
     patch: Partial<(typeof value.providers)[number]>,
@@ -102,7 +213,7 @@ function ProviderForm({
               <strong>{provider.name}</strong>
               <IconButton
                 aria-label={`Remove ${provider.name}`}
-                description="Remove this provider from the configuration. Reassign its tasks before saving."
+                description="Remove this provider. Its writing overrides return to the shared default; image and dictation models need reassignment."
                 onClick={() => {
                   const tasks = { ...value.tasks };
                   for (const task of taskNames) {
@@ -212,63 +323,50 @@ function ProviderForm({
           Keys are kept on the server and never returned to the browser. Enter a
           new key when changing a server address.
         </p>
-        {taskNames.map((task) => (
-          <div className="provider-task" key={task}>
-            <strong>{taskLabels[task]}</strong>
-            <label>
-              Provider
-              <SelectField
-                aria-label={`${taskLabels[task]} provider`}
-                value={value.tasks[task].providerId}
-                onValueChange={(providerId) =>
-                  setValue({
-                    ...value,
-                    tasks: {
-                      ...value.tasks,
-                      [task]: { ...value.tasks[task], providerId },
-                    },
-                  })
-                }
-                options={[
-                  { value: '', label: 'Not configured' },
-                  ...value.providers
-                    .filter(
-                      (provider) =>
-                        !['image', 'transcription'].includes(task) ||
-                        provider.protocol !== 'anthropic',
-                    )
-                    .map((provider) => ({
-                      value: provider.id,
-                      label: provider.name,
-                    })),
-                ]}
-              />
-            </label>
-            <label>
-              Model
-              <input
-                className="field"
-                value={value.tasks[task].model}
-                onChange={(event) =>
-                  setValue({
-                    ...value,
-                    tasks: {
-                      ...value.tasks,
-                      [task]: {
-                        ...value.tasks[task],
-                        model: event.target.value,
-                      },
-                    },
-                  })
-                }
-              />
-            </label>
-          </div>
-        ))}
+        {renderTask('chat')}
+        {renderTask('image')}
+        {renderTask('transcription')}
+        <ActionTooltip
+          label={
+            showOverrides
+              ? 'Hide individual writing models'
+              : 'Show individual writing models'
+          }
+          description="Optionally use a faster model for autocomplete or chat titles, or explicitly turn off individual writing features."
+        >
+          <Button
+            variant="secondary"
+            className="provider-overrides-toggle"
+            aria-expanded={showOverrides}
+            aria-controls="writing-model-overrides"
+            onClick={() => setShowOverrides(!showOverrides)}
+          >
+            {showOverrides
+              ? 'Hide writing overrides'
+              : `Writing overrides (${overrides.length ? `${overrides.length} set` : 'optional'})`}
+          </Button>
+        </ActionTooltip>
+        <div id="writing-model-overrides" hidden={!showOverrides}>
+          {writingTasks.map(renderTask)}
+        </div>
+        <p className="pane-hint" role="status">
+          {missing.length
+            ? `Still needs configuration: ${missing.map((task) => taskLabels[task]).join(', ')}.`
+            : 'Every enabled feature has a provider, model, and API key. Model and endpoint support still depend on your provider.'}
+        </p>
+        {disabled.length > 0 && (
+          <p className="pane-hint">
+            Turned off: {disabled.map((task) => taskLabels[task]).join(', ')}.
+          </p>
+        )}
         <label className="default-tag-option">
           <input
             type="checkbox"
             checked={value.refineVoice}
+            disabled={
+              !value.refineVoice &&
+              (!configured('transcription') || !configured('voiceRefinement'))
+            }
             onChange={(event) =>
               setValue({ ...value, refineVoice: event.target.checked })
             }
@@ -278,12 +376,13 @@ function ProviderForm({
         <p className="pane-hint">
           Correct transcription, punctuation, and terminology using nearby text
           and document knowledge. You can compare the original transcript before
-          inserting.
+          inserting. Requires configured transcription and a writing model.
         </p>
         <label className="default-tag-option">
           <input
             type="checkbox"
             checked={value.automaticKnowledge}
+            disabled={!value.automaticKnowledge && !configured('distillation')}
             onChange={(event) =>
               setValue({ ...value, automaticKnowledge: event.target.checked })
             }
@@ -292,8 +391,9 @@ function ProviderForm({
         </label>
         <p className="pane-hint">
           Check changed documents every minute, wait for a pause in editing, and
-          refresh after substantial changes or ten minutes. Uses the Document
-          knowledge model.
+          refresh after substantial changes or ten minutes. Uses the shared
+          writing model unless you override Document knowledge. This sends
+          changed document context to your provider automatically.
         </p>
       </fieldset>
       {error && (

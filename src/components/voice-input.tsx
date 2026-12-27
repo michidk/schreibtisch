@@ -3,7 +3,10 @@ import { Mic, Square } from 'lucide-react';
 import { z } from 'zod';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
-import { publicAIConfigurationSchema } from '../modules/ai/config';
+import {
+  publicAIConfigurationSchema,
+  taskAssignment,
+} from '../modules/ai/config';
 import { IconButton } from './icon-button';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
@@ -39,7 +42,9 @@ export function VoiceInput({
     queryFn: () => api('/api/settings/providers', publicAIConfigurationSchema),
     enabled: !disabled,
   });
-  const assignment = configuration.data?.value.tasks.transcription;
+  const assignment =
+    configuration.data &&
+    taskAssignment(configuration.data.value, 'transcription');
   const configured =
     !!assignment?.providerId &&
     !!assignment.model &&

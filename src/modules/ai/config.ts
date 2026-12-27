@@ -38,6 +38,7 @@ export const providerSchema = z.object({
 export const assignmentSchema = z.object({
   providerId: z.string().max(80),
   model: z.string().trim().max(200),
+  disabled: z.boolean().optional(),
 });
 export const aiConfigurationSchema = z.object({
   providers: z.array(providerSchema).max(20),
@@ -55,6 +56,25 @@ export const aiConfigurationSchema = z.object({
   automaticKnowledge: z.boolean(),
 });
 export type AIConfiguration = z.infer<typeof aiConfigurationSchema>;
+export const writingTasks = [
+  'chatTitle',
+  'completion',
+  'editing',
+  'voiceRefinement',
+  'distillation',
+] as const satisfies readonly AITask[];
+export function taskAssignment(config: AIConfiguration, task: AITask) {
+  const assignment = config.tasks[task];
+  if (assignment.disabled) return { providerId: '', model: '' };
+  if (
+    !assignment.providerId &&
+    writingTasks.some((writingTask) => writingTask === task)
+  )
+    return config.tasks.chat.disabled
+      ? { providerId: '', model: '' }
+      : config.tasks.chat;
+  return assignment;
+}
 export const publicAIConfigurationSchema = z.object({
   value: aiConfigurationSchema,
   revision: z.number().int().positive(),
