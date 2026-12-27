@@ -22,14 +22,19 @@ import {
 import type { NoteAnchor } from '../../modules/documents/note-anchor';
 import { ScrollArea } from '../../components/ui/scroll-area';
 import { EditorSkeleton } from '../../components/writing-skeleton';
-import type { SlateEditor } from 'platejs';
+import { PathApi, type SlateEditor } from 'platejs';
 import {
   formatSelection,
+  slashOpensCommands,
   type EditorCommand,
 } from '../../modules/documents/editor-commands';
 import type { SelectionActionHandle } from './selection-actions';
 import { EditorToolbar } from './editor-toolbar';
 import { LinkDialog } from './link-dialog';
+import { WriteWithAI } from './write-with-ai';
+import { SlashMenu } from './slash-menu';
+import type { AppCommand } from '../../components/command-palette';
+import type { KeyboardEvent } from 'react';
 import { captureLink } from '../../modules/documents/links';
 import { createContext, useContext } from 'react';
 import { ImageActions } from './image-actions';
@@ -83,10 +88,11 @@ export type EditorHandle = {
   proposeChanges: (proposal: Proposal) => void;
   flush: () => Promise<void>;
   prepareCommand: () => { selection: boolean; link: boolean };
-  executeCommand: (command: EditorCommand) => void;
+  /** '/' types the slash that opened the command menu. */
+  executeCommand: (command: EditorCommand | '/') => void;
   attachNote: (id: string) => Promise<void>;
   revealNote: (id: string) => void;
-  appendResource: (resource: NewDocumentResource) => void;
+  appendResource: (resource: NewDocumentResource, atCursor?: boolean) => void;
   revealResource: (path: number[], image: boolean) => void;
 };
 function GhostText() {
@@ -235,6 +241,9 @@ export function Editor({
   onReady,
   onResources,
   onAddToChat,
+  onSlash,
+  slashCommands,
+  shortcuts,
   notes,
   onNotesChanged,
   onAnnotationOpen,
@@ -250,6 +259,11 @@ export function Editor({
   onReady: (handle: EditorHandle) => void;
   onResources: (value: DocumentResourceIndex) => void;
   onAddToChat: (passage: ChatPassage) => void;
+  /** Opens the command palette for a "/" typed over selected text. */
+  onSlash: () => void;
+  /** Offered at the cursor after a "/" typed without a selection. */
+  slashCommands: AppCommand[];
+  shortcuts: Record<string, string>;
   notes: Note[];
   onNotesChanged: () => void;
   onAnnotationOpen: () => void;
@@ -264,6 +278,15 @@ export function Editor({
   const doc = useMemo(() => new Y.Doc(), []);
   const origin = useMemo(() => Symbol('human'), []);
   const [ready, setReady] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [slashStart, setSlashStart] = useState<ReturnType<
+    SlateEditor['api']['pointRef']
+  > | null>(null);
+  const slashKeys = useRef<((event: KeyboardEvent) => boolean) | null>(null);
+  const closeSlash = () => {
+    slashStart?.unref();
+    setSlashStart(null);
+  };
   const notesRef = useRef(notes);
   notesRef.current = notes;
   const flushDocument = useRef<() => Promise<void>>(async () => {
@@ -403,7 +426,8 @@ export function Editor({
             void reviewRef.current.start(mode);
           },
           proposeChanges: (proposal) => reviewRef.current.propose(proposal),
-          appendResource: (resource) => appendResource(editor, resource),
+          appendResource: (resource, atCursor) =>
+            appendResource(editor, resource, atCursor),
           revealResource: (path, image) => {
             const node = editor.api.node(path)?.[0];
             if (!node) return;
@@ -484,6 +508,23 @@ export function Editor({
               return;
             }
             if (range) editor.tf.select(range);
+            if (command === '/') {
+              editor.tf.insertText('/');
+              editor.tf.focus();
+              return;
+            }
+            if (command === 'write') {
+              if (!editor.selection) {
+                callbacks.current.onError(
+                  'Place the cursor in the document first.',
+                );
+                return;
+              }
+              // Keep selected text; the new text goes after it.
+              editor.tf.collapse({ edge: 'end' });
+              setWriting(true);
+              return;
+            }
             if (command === 'link') {
               openLink();
               return;
@@ -559,6 +600,27 @@ export function Editor({
         editor={editor}
         onValueChange={() => {
           documentReview.changed();
+          // Detected from the edit, not the key, so on-screen keyboards work too.
+          const typed = editor.operations.find(
+            (operation) =>
+              operation.type === 'insert_text' && operation.text === '/',
+          );
+          const focus = editor.selection?.focus;
+          if (
+            typed?.type === 'insert_text' &&
+            focus &&
+            PathApi.equals(typed.path, focus.path) &&
+            typed.offset + 1 === focus.offset &&
+            slashOpensCommands(editor, true)
+          ) {
+            slashStart?.unref();
+            setSlashStart(
+              editor.api.pointRef(
+                { path: typed.path, offset: typed.offset },
+                { affinity: 'backward' },
+              ),
+            );
+          }
           if (
             !ready ||
             !callbacks.current.completionAvailable ||
@@ -781,6 +843,26 @@ export function Editor({
                       </span>
                     )}
                     className="document-content"
+                    onKeyDownCapture={(event) => {
+                      if (!slashKeys.current?.(event)) return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                    }}
+                    // shortcut: needs keydown to report "/", which some Android keyboards do not; there it replaces the selection with a slash. Upgrade to beforeinput if that matters.
+                    onKeyDown={(event) => {
+                      if (
+                        event.key !== '/' ||
+                        event.ctrlKey ||
+                        event.metaKey ||
+                        event.altKey ||
+                        event.nativeEvent.isComposing ||
+                        !editor.api.isExpanded() ||
+                        !slashOpensCommands(editor)
+                      )
+                        return;
+                      event.preventDefault();
+                      onSlash();
+                    }}
                     onPaste={(event) => {
                       const html = event.clipboardData.getData('text/html');
                       if (
@@ -848,6 +930,43 @@ export function Editor({
               </AnnotatedContent>
             )}
           </SelectionActions>
+          {slashStart && (
+            <SlashMenu
+              editor={editor}
+              start={slashStart}
+              commands={slashCommands}
+              shortcuts={shortcuts}
+              keys={slashKeys}
+              onClose={closeSlash}
+              onRun={(command) => {
+                if (slashStart.current && editor.selection)
+                  editor.tf.delete({
+                    at: {
+                      anchor: slashStart.current,
+                      focus: editor.selection.focus,
+                    },
+                  });
+                closeSlash();
+                commandRange.current?.unref();
+                commandRange.current = editor.selection
+                  ? editor.api.rangeRef(editor.selection, {
+                      affinity: 'inward',
+                    })
+                  : null;
+                command.run();
+              }}
+            />
+          )}
+          {writing && (
+            <WriteWithAI
+              editor={editor}
+              documentId={documentId}
+              onClose={() => {
+                setWriting(false);
+                editor.tf.focus();
+              }}
+            />
+          )}
           {linkPassage && (
             <LinkDialog
               editor={editor}

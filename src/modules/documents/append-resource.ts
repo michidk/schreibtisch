@@ -9,6 +9,8 @@ export type NewDocumentResource =
 export function appendResource(
   editor: SlateEditor,
   resource: NewDocumentResource,
+  /** Insert below the block holding the cursor instead of at the end. */
+  atCursor = false,
 ) {
   const nodes: Value = [];
   if (resource.kind === 'link') {
@@ -37,5 +39,11 @@ export function appendResource(
       children: [{ text: '' }],
     });
   }
-  editor.tf.insertNodes(nodes, { at: [editor.children.length] });
+  editor.tf.insertNodes(nodes, {
+    at: [
+      atCursor && editor.selection
+        ? editor.selection.focus.path[0]! + 1
+        : editor.children.length,
+    ],
+  });
 }

@@ -3,7 +3,16 @@ import {
   createDocumentEditor,
   toMarkdown,
 } from '../src/modules/documents/schema';
-import { formatSelection } from '../src/modules/documents/editor-commands';
+import {
+  matchSlashCommands,
+  slashQuery,
+} from '../src/routes/-components/slash-menu';
+import {
+  formatSelection,
+  formattingCommands,
+  insertMarkdown,
+  slashOpensCommands,
+} from '../src/modules/documents/editor-commands';
 
 test('palette formatting uses the saved selection after typing before it', () => {
   const editor = createDocumentEditor([
@@ -37,4 +46,64 @@ test('palette block and list commands toggle using Plate transforms and preserve
   formatSelection(editor, 'p');
   expect(editor.children[0]!.type).toBe('p');
   expect(editor.api.string([0])).toBe('An idea');
+});
+
+test('a slash opens commands at word starts and on selections, but not mid-word or in code', () => {
+  const editor = createDocumentEditor([
+    { type: 'p', children: [{ text: 'and or' }] },
+    { type: 'p', children: [{ text: '' }] },
+  ]);
+  editor.tf.select({ path: [1, 0], offset: 0 });
+  expect(slashOpensCommands(editor)).toBe(true);
+  editor.tf.select({ path: [0, 0], offset: 4 });
+  expect(slashOpensCommands(editor)).toBe(true);
+  editor.tf.select({ path: [0, 0], offset: 3 });
+  expect(slashOpensCommands(editor)).toBe(false);
+  editor.tf.select({
+    anchor: { path: [0, 0], offset: 1 },
+    focus: { path: [0, 0], offset: 3 },
+  });
+  expect(slashOpensCommands(editor)).toBe(true);
+  expect(slashOpensCommands(editor, true)).toBe(false);
+  formatSelection(editor, 'code-block');
+  expect(slashOpensCommands(editor)).toBe(false);
+});
+test('the inline menu follows the text typed after the slash and filters commands', () => {
+  const editor = createDocumentEditor([
+    { type: 'p', children: [{ text: 'Go ' }] },
+  ]);
+  editor.tf.select({ path: [0, 0], offset: 3 });
+  editor.tf.insertText('/');
+  expect(slashOpensCommands(editor, true)).toBe(true);
+  const start = editor.api.pointRef(
+    { path: [0, 0], offset: 3 },
+    { affinity: 'backward' },
+  );
+  expect(slashQuery(editor, start.current)).toBe('');
+  editor.tf.insertText('head 2');
+  expect(slashQuery(editor, start.current)).toBe('head 2');
+  const commands = formattingCommands.map((command) => ({
+    ...command,
+    group: 'Formatting',
+    run: () => {},
+  }));
+  expect(
+    matchSlashCommands(commands, 'head 2').map((command) => command.id),
+  ).toEqual(['h2']);
+  editor.tf.select({ path: [0, 0], offset: 1 });
+  expect(slashQuery(editor, start.current)).toBeNull();
+  start.unref();
+});
+
+test('AI-written Markdown joins a paragraph mid-text and keeps block formatting on an empty line', () => {
+  const editor = createDocumentEditor([
+    { type: 'p', children: [{ text: 'Intro. Outro.' }] },
+    { type: 'p', children: [{ text: '' }] },
+  ]);
+  editor.tf.select({ path: [0, 0], offset: 7 });
+  insertMarkdown(editor, 'One **bold** line.');
+  expect(toMarkdown(editor)).toContain('Intro. One **bold** line.Outro.');
+  editor.tf.select(editor.api.end([])!);
+  insertMarkdown(editor, '## Heading\n\nBody');
+  expect(toMarkdown(editor)).toContain('line.Outro.\n\n## Heading\n\nBody');
 });

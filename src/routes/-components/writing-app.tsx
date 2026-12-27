@@ -159,6 +159,8 @@ export function WritingApp() {
   const [projectName, setProjectName] = useState('');
   const [projectBusy, setProjectBusy] = useState(false);
   const [command, setCommand] = useState(false),
+    // The palette was opened by typing "/" in the document.
+    [slash, setSlash] = useState(false),
     [history, setHistory] = useState(false),
     [archiveOpen, setArchiveOpen] = useState(false),
     [status, setStatus] = useState('Connecting'),
@@ -311,8 +313,10 @@ export function WritingApp() {
   const [addingResource, setAddingResource] = useState<
     'Links' | 'Images' | null
   >(null);
-  const addResource = (kind: 'Links' | 'Images') => {
+  const [resourceAtCursor, setResourceAtCursor] = useState(false);
+  const addResource = (kind: 'Links' | 'Images', atCursor = false) => {
     if (mobile) setRight(false);
+    setResourceAtCursor(atCursor);
     setAddingResource(kind);
   };
   useEffect(() => setAddingResource(null), [id]);
@@ -384,6 +388,14 @@ export function WritingApp() {
       group: 'AI',
       disabled: !document || !editingAvailable,
       run: () => setDocumentAction('learn'),
+    },
+    {
+      id: 'write',
+      label: 'Write with AI…',
+      group: 'AI',
+      keywords: ['ask', 'generate', 'draft', 'insert'],
+      disabled: !document || !editingAvailable,
+      run: () => editor.current?.executeCommand('write'),
     },
     ...selectionCommands.map((action) => ({
       id: action.id,
@@ -526,7 +538,7 @@ export function WritingApp() {
         kind === 'Links' ? 'Add link to document' : 'Add image to document',
       group: 'Documents',
       disabled: !document,
-      run: () => addResource(kind),
+      run: () => addResource(kind, true),
     })),
     ...contextTabs.map((pane) => ({
       id: `pane-${pane}`,
@@ -647,11 +659,21 @@ export function WritingApp() {
       },
     })),
   ];
+  // Editor commands offered after typing "/" in the document.
+  const slashCommands = ['Formatting', 'Documents', 'Notes', 'AI'].flatMap(
+    (group) =>
+      commands.filter(
+        (item) =>
+          item.group === group &&
+          (group !== 'Documents' || item.id.startsWith('add-resource-')),
+      ),
+  );
   const formatHotkey = useFormatForDisplay();
   const shortcuts = useCommandShortcuts(
     commands,
     () => {
       setCommand((value) => !value);
+      setSlash(false);
       setCommandSelection(
         editor.current?.prepareCommand() ?? { selection: false, link: false },
       );
@@ -713,6 +735,7 @@ export function WritingApp() {
                 link: false,
               },
             );
+            setSlash(false);
             setCommand(true);
           }}
         >
@@ -1082,6 +1105,24 @@ export function WritingApp() {
                   projectIndex.data?.aiCapabilities.completion ?? false
                 }
                 chatAvailable={aiAvailable}
+                onSlash={() => {
+                  setCommandSelection(
+                    editor.current?.prepareCommand() ?? {
+                      selection: false,
+                      link: false,
+                    },
+                  );
+                  setSlash(true);
+                  setCommand(true);
+                }}
+                shortcuts={shortcuts}
+                slashCommands={slashCommands.filter(
+                  (item) =>
+                    !item.disabled &&
+                    // These act on selected text; the inline menu has only a cursor.
+                    item.id !== 'link' &&
+                    !selectionCommands.some((action) => action.id === item.id),
+                )}
                 onResources={setResourceIndex}
                 onReady={(handle) => {
                   editor.current = handle;
@@ -1182,12 +1223,13 @@ export function WritingApp() {
           key={document.id}
           document={document}
           kind={addingResource}
+          atCursor={resourceAtCursor}
           onClose={() => setAddingResource(null)}
           invalidate={invalidate}
           onAdd={(resource) => {
             if (!editor.current)
               throw new Error('Wait for the document to connect.');
-            editor.current.appendResource(resource);
+            editor.current.appendResource(resource, resourceAtCursor);
           }}
         />
       )}
@@ -1243,7 +1285,11 @@ export function WritingApp() {
       <CommandPalette
         open={command}
         onOpenChange={setCommand}
-        commands={commands}
+        commands={slash ? slashCommands : commands}
+        showAll={slash}
+        onDismiss={
+          slash ? () => editor.current?.executeCommand('/') : undefined
+        }
         shortcuts={shortcuts}
       />
       {documentAction === 'titles' && document && (

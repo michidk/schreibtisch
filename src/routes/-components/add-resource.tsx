@@ -14,12 +14,14 @@ import {
 
 export function AddResource({
   kind,
+  atCursor,
   document,
   onAdd,
   onClose,
   invalidate,
 }: {
   kind: 'Links' | 'Images';
+  atCursor?: boolean;
   document: Document;
   onAdd: (resource: NewDocumentResource) => void;
   onClose: () => void;
@@ -42,7 +44,9 @@ export function AddResource({
             {kind === 'Links' ? 'Add link' : 'Add image'}
           </DialogTitle>
           <DialogDescription>
-            Add to the end of this document.
+            {atCursor
+              ? 'Add below the current paragraph.'
+              : 'Add to the end of this document.'}
           </DialogDescription>
         </DialogHeader>
         <form

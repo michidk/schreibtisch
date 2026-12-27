@@ -62,3 +62,17 @@ test('invalid links and images are rejected before modifying the document', () =
   ).toThrow();
   expect(JSON.stringify(editor.children)).toBe(before);
 });
+
+test('adding a link at the cursor inserts it below the current block', () => {
+  const editor = createDocumentEditor([
+    { type: 'p', children: [{ text: 'First' }] },
+    { type: 'p', children: [{ text: 'Last' }] },
+  ]);
+  editor.tf.select({ path: [0, 0], offset: 2 });
+  appendResource(editor, { kind: 'link', url: 'example.com', text: '' }, true);
+  expect(editor.children.map((node) => editor.api.string(node))).toEqual([
+    'First',
+    'https://example.com',
+    'Last',
+  ]);
+});

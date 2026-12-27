@@ -48,11 +48,17 @@ export function CommandPalette({
   onOpenChange,
   commands,
   shortcuts = {},
+  showAll = false,
+  onDismiss,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   commands: AppCommand[];
   shortcuts?: Record<string, string>;
+  /** List every command before the user types, for short scoped lists. */
+  showAll?: boolean;
+  /** Called when the palette closes without running a command. */
+  onDismiss?: () => void;
 }) {
   const selected = useRef(false);
   const format = useFormatForDisplay();
@@ -64,25 +70,26 @@ export function CommandPalette({
     setRecent(readRecent());
   }, [open]);
   const available = commands.filter((command) => !command.disabled);
-  const groups: [string, AppCommand[]][] = search.trim()
-    ? [...new Set(commands.map((command) => command.group))].map((group) => [
-        group,
-        commands.filter((command) => command.group === group),
-      ])
-    : [
-        [
-          'Recent',
-          recent.flatMap((id) => available.filter((item) => item.id === id)),
-        ],
-        [
-          'Suggestions',
-          suggestedIds.flatMap((id) =>
-            recent.includes(id)
-              ? []
-              : available.filter((item) => item.id === id),
-          ),
-        ],
-      ];
+  const groups: [string, AppCommand[]][] =
+    search.trim() || showAll
+      ? [...new Set(commands.map((command) => command.group))].map((group) => [
+          group,
+          commands.filter((command) => command.group === group),
+        ])
+      : [
+          [
+            'Recent',
+            recent.flatMap((id) => available.filter((item) => item.id === id)),
+          ],
+          [
+            'Suggestions',
+            suggestedIds.flatMap((id) =>
+              recent.includes(id)
+                ? []
+                : available.filter((item) => item.id === id),
+            ),
+          ],
+        ];
   const run = (command: AppCommand) => {
     try {
       localStorage.setItem(
@@ -102,7 +109,10 @@ export function CommandPalette({
   return (
     <CommandDialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(open) => {
+        onOpenChange(open);
+        if (!open) onDismiss?.();
+      }}
       finalFocus={() => {
         const restore = !selected.current;
         selected.current = false;
@@ -114,7 +124,11 @@ export function CommandPalette({
           autoFocus
           value={search}
           onValueChange={setSearch}
-          placeholder="Search actions, documents, projects…"
+          placeholder={
+            showAll
+              ? 'Search formatting and insert commands…'
+              : 'Search actions, documents, projects…'
+          }
           aria-label="Search commands"
         />
         <CommandList>
@@ -150,7 +164,7 @@ export function CommandPalette({
               ),
           )}
         </CommandList>
-        {!search.trim() && (
+        {!search.trim() && !showAll && (
           <p className="px-3 pt-1 pb-2 text-xs text-muted-foreground">
             Type to search all {commands.length} commands.
           </p>

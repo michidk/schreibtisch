@@ -794,6 +794,16 @@ export function createRuntime(databasePath?: string) {
             await ai.refine(id, input.text, input.instruction, request.signal),
           );
         }
+        if (path[3] === 'write' && request.method === 'POST') {
+          const input = z
+            .object({
+              instruction: z.string().trim().min(1).max(2000),
+              prefix: z.string().max(3000),
+              suffix: z.string().max(1000),
+            })
+            .parse(await request.json());
+          return json(await ai.write(id, input, request.signal));
+        }
         if (path[3] === 'alternatives' && request.method === 'POST') {
           const b = z
             .object({

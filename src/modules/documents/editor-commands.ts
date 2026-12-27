@@ -2,6 +2,7 @@ import type { SlateEditor } from 'platejs';
 import { toggleList } from '@platejs/list';
 import { toggleCodeBlock, unwrapCodeBlock } from '@platejs/code-block';
 import { YHistoryEditor } from '@slate-yjs/core';
+import { deserializeMd } from '@platejs/markdown';
 
 export const formattingCommands = [
   { id: 'bold', label: 'Toggle bold' },
@@ -28,7 +29,33 @@ export const selectionCommands = [
   { id: 'chat', label: 'Add selection to chat' },
 ] as const;
 export type SelectionCommand = (typeof selectionCommands)[number]['id'];
-export type EditorCommand = FormattingCommand | SelectionCommand | 'link';
+export type EditorCommand =
+  FormattingCommand | SelectionCommand | 'link' | 'write';
+/** Inserts Markdown at the cursor; a single paragraph joins the current one. */
+export function insertMarkdown(editor: SlateEditor, text: string) {
+  editor.tf.insertFragment(deserializeMd(editor, text));
+}
+/**
+ * Whether a "/" at the cursor is a command trigger rather than a literal slash.
+ * Pass `typed` when the slash is already in the text before the cursor.
+ */
+export function slashOpensCommands(editor: SlateEditor, typed = false) {
+  const block = editor.api.block();
+  if (
+    !editor.selection ||
+    !block ||
+    editor.api.some({ match: { type: 'code_block' } })
+  )
+    return false;
+  if (editor.api.isExpanded()) return !typed;
+  // Mid-word slashes ("and/or", URLs, dates) stay plain text.
+  return (typed ? /(^|\s)\/$/ : /(^|\s)$/).test(
+    editor.api.string({
+      anchor: editor.api.start(block[1])!,
+      focus: editor.selection.anchor,
+    }),
+  );
+}
 export function formatSelection(
   editor: SlateEditor,
   command: FormattingCommand,
