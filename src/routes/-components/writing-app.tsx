@@ -59,6 +59,7 @@ import { TitleAlternatives } from './title-alternatives';
 import { useZenMode } from '../../modules/documents/use-zen-mode';
 import { DocumentMenu } from './document-menu';
 import type { ChatPassage } from '../../modules/documents/chat-passage';
+import type { ChatEditorContext } from '../../modules/documents/chat-context';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -1205,6 +1206,13 @@ export function WritingApp() {
                 p.generation === document.generation,
             )}
             setPassages={setChatPassages}
+            getEditorContext={() => {
+              const context = editor.current?.getChatContext();
+              return context?.documentId === document.id &&
+                context.generation === document.generation
+                ? context
+                : undefined;
+            }}
             patch={patch}
             flush={flush}
             onError={setError}
@@ -1426,6 +1434,7 @@ function Context({
   document,
   passages,
   setPassages,
+  getEditorContext,
   projectIndex,
   tab,
   resources,
@@ -1443,6 +1452,7 @@ function Context({
   document: Document;
   passages: ChatPassage[];
   setPassages: (passages: ChatPassage[]) => void;
+  getEditorContext: () => ChatEditorContext | undefined;
   projectIndex: ProjectIndexData;
   tab: Tab;
   resources: DocumentResources | null;
@@ -1483,6 +1493,7 @@ function Context({
         document={document}
         passages={passages}
         setPassages={setPassages}
+        getEditorContext={getEditorContext}
         aiAvailable={projectIndex.aiAvailable}
         flush={flush}
         onError={onError}

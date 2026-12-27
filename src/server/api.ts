@@ -1,4 +1,5 @@
 import { instructionGenerationSchema } from '../modules/settings/instruction-generation';
+import { chatEditorContextSchema } from '../modules/documents/chat-context';
 import { reviewInputSchema } from '../modules/documents/document-review';
 import { transcribeVoice } from './voice';
 import {
@@ -843,9 +844,23 @@ export function createRuntime(databasePath?: string) {
             .object({
               message: z.string().min(1).max(50000),
               passages: z.array(chatPassageSchema).max(5).default([]),
+              editorContext: chatEditorContextSchema.optional(),
             })
             .parse(await request.json());
-          for (const passage of b.passages) {
+          if (
+            b.editorContext &&
+            (b.editorContext.documentId !== conversation.documentId ||
+              b.editorContext.generation !==
+                store.getDocument(conversation.documentId).generation)
+          )
+            throw new AppError(
+              400,
+              'Editor context belongs to another document version',
+            );
+          for (const passage of [
+            ...b.passages,
+            ...(b.editorContext?.passage ? [b.editorContext.passage] : []),
+          ]) {
             if (passage.documentId !== conversation.documentId)
               throw new AppError(
                 400,
@@ -854,7 +869,10 @@ export function createRuntime(databasePath?: string) {
             await sync.readPassage(passage);
           }
           return json(
-            ai.enqueue(id, encodeChatMessage(b.message, b.passages)),
+            ai.enqueue(
+              id,
+              encodeChatMessage(b.message, b.passages, b.editorContext),
+            ),
             202,
           );
         }

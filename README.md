@@ -120,7 +120,7 @@ Notes support Markdown, optional titles, tags, and created/edited dates. Attach 
 
 Add a reference by URL. Schreibtisch retrieves its title, icon, and description where available; you can supply your own title and notes. The document tools menu also opens History, Links, Images, and the dedicated **Knowledge & terms** page.
 
-Each document can have multiple independent AI conversations. Chats can research sources and edit the live document. **Add to chat** includes the selected passage as a reference, so the assistant can read its surroundings and propose a targeted edit. Closing the pane or browser does not cancel server-side chat work.
+Each document can have multiple independent AI conversations. Chats can research sources and edit the live document. Each message automatically includes your current editor cursor or selection and nearby text, so “here” refers to where you were writing when you sent it. Moving focus to chat preserves your last editor position. Selected passages of up to 10,000 characters are anchored for safe targeted edits; longer selections include an excerpt. **Add to chat** still lets you attach additional passages explicitly. Closing the pane or browser does not cancel server-side chat work.
 
 ### Images and export
 

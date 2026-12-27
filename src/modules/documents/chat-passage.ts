@@ -21,17 +21,48 @@ export const chatPassageSchema = z.object({
   focus: positionSchema,
 });
 export type ChatPassage = z.infer<typeof chatPassageSchema>;
+const pointSchema = z.object({
+  path: z.array(z.number().int().nonnegative()).min(1).max(100),
+  offset: z.number().int().nonnegative(),
+});
+export const chatEditorContextSchema = z.object({
+  documentId: z.string(),
+  generation: z.number().int().positive(),
+  anchor: pointSchema,
+  focus: pointSchema,
+  focusBlockId: z.string().optional(),
+  before: z.string().max(1600),
+  selectedText: z.string().max(10000),
+  selectionTruncated: z.boolean(),
+  after: z.string().max(1600),
+  passage: chatPassageSchema.optional(),
+});
+export type ChatEditorContext = z.infer<typeof chatEditorContextSchema>;
 const envelopeSchema = z.object({
   kind: z.enum(['schreibtisch.chat-message', ...legacyChatKinds]),
   message: z.string(),
   passages: z.array(chatPassageSchema).max(5),
+  editorContext: chatEditorContextSchema.optional(),
 });
-export function encodeChatMessage(message: string, passages: ChatPassage[]) {
-  return passages.length
-    ? JSON.stringify({ kind: 'schreibtisch.chat-message', message, passages })
+export function encodeChatMessage(
+  message: string,
+  passages: ChatPassage[],
+  editorContext?: ChatEditorContext,
+) {
+  return passages.length || editorContext
+    ? JSON.stringify({
+        kind: 'schreibtisch.chat-message',
+        message,
+        passages,
+        editorContext,
+      })
     : message;
 }
-export function decodeChatMessage(content: string) {
+export function decodeChatMessage(content: string): {
+  message: string;
+  passages: ChatPassage[];
+  editorContext?: ChatEditorContext;
+} {
   try {
     const parsed = envelopeSchema.safeParse(JSON.parse(content));
     if (parsed.success) return parsed.data;

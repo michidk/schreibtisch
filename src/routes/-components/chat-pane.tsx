@@ -34,6 +34,7 @@ import {
   DialogTitle,
 } from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
+import type { ChatEditorContext } from '../../modules/documents/chat-context';
 
 const toolResultSchema = z.object({ name: z.string().trim().min(1) });
 const proposalSchema = z.object({
@@ -107,6 +108,7 @@ export function Chat({
   setPassages,
   aiAvailable,
   flush,
+  getEditorContext,
   onError,
   invalidate,
   onProposeChanges,
@@ -116,6 +118,7 @@ export function Chat({
   setPassages: (passages: ChatPassage[]) => void;
   aiAvailable: boolean;
   flush: () => Promise<void>;
+  getEditorContext: () => ChatEditorContext | undefined;
   onError: (message: string) => void;
   invalidate: () => void;
   onProposeChanges: (proposal: Proposal) => void;
@@ -225,12 +228,13 @@ export function Chat({
     if (!aiAvailable || sending || creating || !text.trim()) return;
     setSending(true);
     try {
+      const editorContext = getEditorContext();
       await flush();
       const id = conversation ?? (await create(true));
       following.current = true;
       await api(`/api/conversations/${id}`, z.object({ id: z.string() }), {
         method: 'POST',
-        body: { message: text, passages },
+        body: { message: text, passages, editorContext },
       });
       setText('');
       try {

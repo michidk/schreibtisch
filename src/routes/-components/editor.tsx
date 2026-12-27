@@ -24,6 +24,10 @@ import { ScrollArea } from '../../components/ui/scroll-area';
 import { EditorSkeleton } from '../../components/writing-skeleton';
 import { PathApi, type SlateEditor } from 'platejs';
 import {
+  trackChatEditorContext,
+  type ChatEditorContext,
+} from '../../modules/documents/chat-context';
+import {
   formatSelection,
   slashOpensCommands,
   type EditorCommand,
@@ -84,6 +88,7 @@ import * as Y from 'yjs';
 import { api, noteSchema } from '../../lib/api';
 
 export type EditorHandle = {
+  getChatContext: () => ChatEditorContext | undefined;
   reviewDocument: (mode: 'corrections' | 'clarity' | 'style') => void;
   proposeChanges: (proposal: Proposal) => void;
   flush: () => Promise<void>;
@@ -388,6 +393,10 @@ export function Editor({
     onAnnotationOpen,
   );
   const reviewRef = useRef(documentReview);
+  const chatContext = useMemo(
+    () => trackChatEditorContext(editor, documentId, generation),
+    [editor, documentId, generation],
+  );
   reviewRef.current = documentReview;
   useEffect(() => {
     const scheduleDispose = () => {
@@ -422,6 +431,7 @@ export function Editor({
         flushDocument.current = flush;
         setReady(true);
         callbacks.current.onReady({
+          getChatContext: chatContext.capture,
           reviewDocument: (mode) => {
             void reviewRef.current.start(mode);
           },
@@ -546,6 +556,7 @@ export function Editor({
       .catch((error) => callbacks.current.onError(error.message));
     lifecycle.current = {
       dispose: () => {
+        chatContext.dispose();
         commandRange.current?.unref();
         commandRange.current = null;
         editor.getApi(CopilotPlugin).copilot.stop();
@@ -554,7 +565,7 @@ export function Editor({
       },
     };
     return scheduleDispose;
-  }, [doc, documentId, editor, generation, origin]);
+  }, [chatContext, doc, documentId, editor, generation, origin]);
   const [linkPassage, setLinkPassage] =
     useState<ReturnType<typeof captureLink>>(null);
   useEffect(
@@ -598,6 +609,9 @@ export function Editor({
       {!ready && <EditorSkeleton />}
       <Plate
         editor={editor}
+        onSelectionChange={({ selection }) => {
+          chatContext.rememberSelection(selection);
+        }}
         onValueChange={() => {
           documentReview.changed();
           // Detected from the edit, not the key, so on-screen keyboards work too.
