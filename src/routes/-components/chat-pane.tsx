@@ -35,6 +35,12 @@ import {
 } from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
 import type { ChatEditorContext } from '../../modules/documents/chat-context';
+import {
+  createTextHighlightReceiver,
+  readTextHighlight,
+  type TextHighlight,
+} from '../../modules/documents/text-highlight';
+import { TextHighlightCard } from './text-highlight-card';
 
 const toolResultSchema = z.object({ name: z.string().trim().min(1) });
 const proposalSchema = z.object({
@@ -53,15 +59,22 @@ function proposedChanges(content: string) {
 function ToolResult({
   content,
   onProposeChanges,
+  onHighlightText,
 }: {
   content: string;
   onProposeChanges: (proposal: Proposal) => void;
+  onHighlightText: (highlight: TextHighlight) => void;
 }) {
   let name: string | null = null;
   try {
     const parsed = toolResultSchema.safeParse(JSON.parse(content));
     if (parsed.success) name = parsed.data.name;
   } catch {}
+  const highlight = readTextHighlight(content);
+  if (highlight)
+    return (
+      <TextHighlightCard highlight={highlight} onReveal={onHighlightText} />
+    );
   const proposal = proposedChanges(content);
   if (proposal)
     return (
@@ -112,6 +125,7 @@ export function Chat({
   onError,
   invalidate,
   onProposeChanges,
+  onHighlightText,
 }: {
   document: Document;
   passages: ChatPassage[];
@@ -122,6 +136,7 @@ export function Chat({
   onError: (message: string) => void;
   invalidate: () => void;
   onProposeChanges: (proposal: Proposal) => void;
+  onHighlightText: (highlight: TextHighlight) => void;
 }) {
   const activeKey = `schreibtisch.chat-active:${document.id}`;
   const draftKey = (id: string | null) =>
@@ -151,6 +166,9 @@ export function Chat({
   const [savingTitle, setSavingTitle] = useState(false);
   const [titleError, setTitleError] = useState('');
   const following = useRef(true);
+  const [highlightReceiver] = useState(createTextHighlightReceiver);
+  const revealHighlight = useRef(onHighlightText);
+  revealHighlight.current = onHighlightText;
   const changeText = (value: string) => {
     setText(value);
     try {
@@ -158,6 +176,7 @@ export function Chat({
     } catch {}
   };
   const selectConversation = (id: string) => {
+    highlightReceiver.reset();
     setConversation(id);
     setText(readDraft(id));
     following.current = true;
@@ -176,6 +195,14 @@ export function Chat({
     queryFn: () => api(`/api/conversations/${conversation}`, chatSchema),
     enabled: !!conversation,
   });
+  useEffect(() => {
+    if (!query.data) return;
+    const highlight = highlightReceiver.receive(
+      conversation,
+      query.data.messages,
+    );
+    if (highlight) revealHighlight.current(highlight);
+  }, [conversation, highlightReceiver, query.data]);
   // Open a proposal the agent makes while this chat is on screen; older ones stay behind their button.
   const lastProposal = useRef<{ conversation: string | null; id?: string }>({
     conversation: null,
@@ -232,6 +259,7 @@ export function Chat({
       await flush();
       const id = conversation ?? (await create(true));
       following.current = true;
+      highlightReceiver.arm(id);
       await api(`/api/conversations/${id}`, z.object({ id: z.string() }), {
         method: 'POST',
         body: { message: text, passages, editorContext },
@@ -429,6 +457,7 @@ export function Chat({
               <ToolResult
                 content={m.content}
                 onProposeChanges={onProposeChanges}
+                onHighlightText={onHighlightText}
               />
             ) : (
               <>

@@ -1,5 +1,11 @@
 import { Check, X } from 'lucide-react';
 import { IconButton } from '../../components/icon-button';
+import { ActionTooltip } from '../../components/action-tooltip';
+import {
+  createTemporaryHighlight,
+  scrollToTextHighlight,
+  type TextHighlight,
+} from '../../modules/documents/text-highlight';
 import { Button } from '../../components/ui/button';
 import { useDocumentReview } from './use-document-review';
 import { ProposedChangesDialog } from './proposed-changes-dialog';
@@ -96,6 +102,7 @@ import * as Y from 'yjs';
 import { api, noteSchema } from '../../lib/api';
 
 export type EditorHandle = {
+  highlightText: (highlight: TextHighlight) => void;
   getChatContext: () => ChatEditorContext | undefined;
   reviewDocument: (mode: 'corrections' | 'clarity' | 'style') => void;
   proposeChanges: (proposal: Proposal) => void;
@@ -423,6 +430,33 @@ export function Editor({
     onAnnotationOpen,
   );
   const reviewRef = useRef(documentReview);
+  const [highlightCount, setHighlightCount] = useState(0);
+  const highlightFrame = useRef<number | null>(null);
+  const highlights = useMemo(
+    () =>
+      createTemporaryHighlight(editor, {
+        documentId,
+        generation,
+        onChange: setHighlightCount,
+      }),
+    [editor, documentId, generation],
+  );
+  useEffect(
+    () => () => {
+      if (highlightFrame.current !== null)
+        cancelAnimationFrame(highlightFrame.current);
+      highlights.dispose();
+    },
+    [highlights],
+  );
+  useEffect(() => {
+    if (!highlightCount) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') highlights.clear();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [highlightCount, highlights]);
   const chatContext = useMemo(
     () => trackChatEditorContext(editor, documentId, generation),
     [editor, documentId, generation],
@@ -461,6 +495,35 @@ export function Editor({
         flushDocument.current = flush;
         setReady(true);
         callbacks.current.onReady({
+          highlightText: (highlight) => {
+            try {
+              const range = highlights.show(highlight);
+              if (highlightFrame.current !== null)
+                cancelAnimationFrame(highlightFrame.current);
+              highlightFrame.current = requestAnimationFrame(() => {
+                highlightFrame.current = null;
+                try {
+                  scrollToTextHighlight(
+                    editor,
+                    range,
+                    window.matchMedia('(prefers-reduced-motion: reduce)')
+                      .matches,
+                  );
+                } catch {
+                  highlights.clear();
+                  callbacks.current.onError(
+                    'The highlighted text moved. Ask the chat to locate it again.',
+                  );
+                }
+              });
+            } catch (error) {
+              callbacks.current.onError(
+                error instanceof Error
+                  ? error.message
+                  : 'Could not highlight this passage.',
+              );
+            }
+          },
           getChatContext: chatContext.capture,
           reviewDocument: (mode) => {
             void reviewRef.current.start(mode);
@@ -604,7 +667,7 @@ export function Editor({
       },
     };
     return scheduleDispose;
-  }, [chatContext, doc, documentId, editor, generation, origin]);
+  }, [chatContext, doc, documentId, editor, generation, highlights, origin]);
   const [linkPassage, setLinkPassage] =
     useState<ReturnType<typeof captureLink>>(null);
   useEffect(
@@ -709,6 +772,25 @@ export function Editor({
             void copilot.triggerSuggestion();
         }}
       >
+        {highlightCount > 0 && (
+          <div className="document-highlight-status">
+            <span role="status">
+              {highlightCount === 1
+                ? '1 passage highlighted'
+                : `${highlightCount} passages highlighted`}{' '}
+              · clears after 10 seconds
+            </span>
+            <ActionTooltip
+              label="Clear temporary highlights"
+              description="Remove the highlighting now without changing your document or cursor."
+              shortcut="Esc"
+            >
+              <Button size="sm" variant="ghost" onClick={highlights.clear}>
+                Clear highlights
+              </Button>
+            </ActionTooltip>
+          </div>
+        )}
         <ScrollArea
           className="editor-area"
           hidden={!ready}
@@ -813,6 +895,7 @@ export function Editor({
                 {(anchoredNotes) => (
                   <PlateContent
                     decorate={({ entry }) => [
+                      ...highlights.decorations(entry),
                       ...refinementDecorations(editor, entry, preview),
                       ...documentReview.suggestions.flatMap((suggestion) =>
                         [
@@ -874,9 +957,15 @@ export function Editor({
                         )}
                         <span
                           className={
-                            leaf.revisionRemoved
-                              ? 'revision-removed'
-                              : undefined
+                            [
+                              leaf.revisionRemoved ? 'revision-removed' : '',
+                              leaf.chatHighlight ? 'chat-text-highlight' : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' ') || undefined
+                          }
+                          data-chat-highlight={
+                            leaf.chatHighlight ? '' : undefined
                           }
                         >
                           {children}

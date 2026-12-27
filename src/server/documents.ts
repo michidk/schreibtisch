@@ -3,6 +3,10 @@ import {
   type ChatPassage,
 } from '../modules/documents/chat-passage';
 import { RangeApi } from 'platejs';
+import {
+  captureTextHighlight,
+  type highlightTextInputSchema,
+} from '../modules/documents/text-highlight';
 import { Hocuspocus, type Document } from '@hocuspocus/server';
 import { bindDocument } from '../modules/documents/binding';
 import * as Y from 'yjs';
@@ -161,6 +165,15 @@ export function createCollaboration(store: Store) {
     hocuspocus,
     commit,
     openDocument,
+    async highlightText(
+      id: string,
+      generation: number,
+      targets: z.infer<typeof highlightTextInputSchema>['targets'],
+    ) {
+      return withEditor(id, generation, (editor) =>
+        captureTextHighlight(editor, id, generation, targets),
+      );
+    },
     async read(id: string, generation: number) {
       return withEditor(id, generation, (editor, doc) => ({
         revision: commit(doc).commitRevision,

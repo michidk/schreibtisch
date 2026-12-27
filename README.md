@@ -65,6 +65,8 @@ For a managed VibePod preview, reuse the existing `schreibtisch` preview. If non
 
 Use the document action menu for export, history, moving, duplication, and archiving. **Command/Ctrl+K** finds documents and actions. **Tab** accepts autocomplete, **Escape** dismisses it, and **Ctrl+Space** requests it explicitly. Videos and Gists export as source links; external content is not bundled.
 
+Ask the chat “where is this?” or “what did you just modify?” to temporarily highlight up to five passages and scroll to the first. Highlights do not edit the document or move your cursor. They clear after 10 seconds, with **Clear highlights**, or with **Escape**; use **Show in document** to replay them. On phones and tablets, the context drawer closes to reveal the passage.
+
 ## Configuration
 
 Writing, notes, history, and export work without AI. Configure providers, credentials, and per-task models in **Settings → AI providers and tasks**.

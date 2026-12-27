@@ -60,6 +60,7 @@ import { useZenMode } from '../../modules/documents/use-zen-mode';
 import { DocumentMenu } from './document-menu';
 import type { ChatPassage } from '../../modules/documents/chat-passage';
 import type { ChatEditorContext } from '../../modules/documents/chat-context';
+import type { TextHighlight } from '../../modules/documents/text-highlight';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -1203,6 +1204,12 @@ export function WritingApp() {
               editor.current?.proposeChanges(proposal);
               if (mobile && proposal.scope === 'document') setRight(false);
             }}
+            onHighlightText={(highlight) => {
+              if (mobile) setRight(false);
+              requestAnimationFrame(() =>
+                editor.current?.highlightText(highlight),
+              );
+            }}
             onAttachNote={(noteId) =>
               void run(async () => {
                 if (!editor.current)
@@ -1454,6 +1461,7 @@ function Context({
   onExpandHistory,
   onAttachNote,
   onProposeChanges,
+  onHighlightText,
   onRevealNote,
   patch,
   flush,
@@ -1472,6 +1480,7 @@ function Context({
   onExpandHistory: (versionId: string | null) => void;
   onAttachNote: (id: string) => void;
   onProposeChanges: (proposal: Proposal) => void;
+  onHighlightText: (highlight: TextHighlight) => void;
   onRevealNote: (id: string) => void;
   patch: (
     patch: Record<string, unknown>,
@@ -1510,6 +1519,7 @@ function Context({
         onError={onError}
         invalidate={invalidate}
         onProposeChanges={onProposeChanges}
+        onHighlightText={onHighlightText}
       />
     );
   if (tab === 'Notes')

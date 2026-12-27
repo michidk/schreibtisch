@@ -23,6 +23,7 @@ import {
 } from '../modules/documents/alternatives';
 import { completionText } from '../modules/documents/completion-output';
 import { chatEditorContextPrompt } from '../modules/documents/chat-context';
+import { highlightTextInputSchema } from '../modules/documents/text-highlight';
 import { metadataValueSchema } from '../modules/metadata/schema';
 import { readImage, saveImage } from './image-import';
 import {
@@ -185,6 +186,15 @@ export function createAI(store: Store, sync: Collaboration, dataDir: string) {
             generation,
             operationId: `${runId}:${toolCallId}`,
           });
+        },
+      }),
+      highlightText: tool({
+        description:
+          'Locate and temporarily highlight up to five passages in the document, scrolling to the first in the active browser. Use when the author asks where something is, asks you to show a passage, or asks what you just modified. Read the current document first and quote exact text within one paragraph; provide a blockId or a longer quote for repeated text. For recent edits, quote the current replacement text, not the removed text. This tool does not edit the document or move the author’s caret. Highlights expire after 10 seconds; the author can replay them from chat. A successful result locates the text; a browser must be open to display it.',
+        inputSchema: highlightTextInputSchema,
+        execute: async ({ targets }) => {
+          assertCurrent();
+          return sync.highlightText(documentId, generation, targets);
         },
       }),
       proposeChanges: tool({
