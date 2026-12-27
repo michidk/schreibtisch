@@ -67,6 +67,8 @@ Use the document action menu for export, history, moving, duplication, and archi
 
 Ask the chat “where is this?” or “what did you just modify?” to temporarily highlight up to five passages and scroll to the first. Highlights do not edit the document or move your cursor. They clear after 10 seconds, with **Clear highlights**, or with **Escape**; use **Show in document** to replay them. On phones and tablets, the context drawer closes to reveal the passage.
 
+Chat context includes link labels and destination URLs, including embed sources, from selected passages or the block at your cursor. Attached passages retain those destinations too. These are source references, not fetched page contents; the assistant still needs to inspect sources to verify claims. Large reference lists are capped and marked as incomplete.
+
 ## Configuration
 
 Writing, notes, history, and export work without AI. Configure providers, credentials, and per-task models in **Settings → AI providers and tasks**.
