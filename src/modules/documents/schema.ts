@@ -6,7 +6,8 @@ import {
 } from '@platejs/basic-nodes';
 import { BaseLinkPlugin } from '@platejs/link';
 import { BaseCodeBlockPlugin } from '@platejs/code-block';
-import { BaseImagePlugin } from '@platejs/media';
+import { BaseImagePlugin, BaseMediaEmbedPlugin } from '@platejs/media';
+import { embedMarkdownRules, mediaEmbedConfiguration } from './embeds';
 import { BaseListPlugin } from '@platejs/list';
 import { BaseTablePlugin } from '@platejs/table';
 import { MarkdownPlugin, serializeMd, deserializeMd } from '@platejs/markdown';
@@ -14,7 +15,7 @@ import remarkGfm from 'remark-gfm';
 import { z } from 'zod';
 
 export const documentMarkdownPlugin = MarkdownPlugin.configure({
-  options: { remarkPlugins: [remarkGfm] },
+  options: { remarkPlugins: [remarkGfm], rules: embedMarkdownRules },
 });
 
 export const documentPlugins = [
@@ -27,6 +28,7 @@ export const documentPlugins = [
   BaseImagePlugin.configure({
     parsers: { html: { deserializer: { parse: parseImageHTML } } },
   }),
+  BaseMediaEmbedPlugin.configure(mediaEmbedConfiguration),
   documentMarkdownPlugin,
 ];
 export const createDocumentEditor = (value?: Value) =>

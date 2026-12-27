@@ -26,6 +26,7 @@ import {
   Code,
   CodeXml,
   Link,
+  Clapperboard,
   List,
   ListOrdered,
   Quote,
@@ -63,6 +64,7 @@ export function EditorToolbar({
   reviewActive,
   documentId,
   onLink,
+  onEmbed,
   onSelectionCommand,
   aiAvailable,
   chatAvailable,
@@ -74,6 +76,7 @@ export function EditorToolbar({
   aiAvailable: boolean;
   chatAvailable: boolean;
   onLink: () => void;
+  onEmbed: () => void;
   onSelectionCommand: (command: SelectionCommand) => void;
 }) {
   const editor = useEditorRef();
@@ -259,6 +262,15 @@ export function EditorToolbar({
         onClick={onLink}
       >
         <Link />
+      </IconButton>
+      <IconButton
+        disabled={!ready}
+        aria-label="Insert embed"
+        description="Add a YouTube video or GitHub Gist after the current paragraph."
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={onEmbed}
+      >
+        <Clapperboard />
       </IconButton>
       <span className="toolbar-divider" />
       <IconButton

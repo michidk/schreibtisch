@@ -4,6 +4,8 @@ import type { ComponentProps, ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Textarea } from './ui/textarea';
+import { DocumentEmbed } from './document-embed';
+import { embedMarkdownTitle, parseEmbedUrl } from '../modules/documents/embeds';
 
 export function Markdown({ children }: { children: string }) {
   return (
@@ -12,6 +14,21 @@ export function Markdown({ children }: { children: string }) {
         remarkPlugins={[remarkGfm]}
         skipHtml
         components={{
+          p: ({ node, children }) => {
+            const link =
+              node?.children.length === 1 ? node.children[0] : undefined;
+            const source =
+              link?.type === 'element' &&
+              link.tagName === 'a' &&
+              link.properties.title === embedMarkdownTitle
+                ? parseEmbedUrl(String(link.properties.href ?? ''))
+                : null;
+            return source ? (
+              <DocumentEmbed url={source.url} />
+            ) : (
+              <p>{children}</p>
+            );
+          },
           img: ({ src, alt, title }) =>
             src ? (
               <img

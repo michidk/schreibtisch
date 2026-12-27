@@ -13,6 +13,7 @@ A self-hosted writing app for people who work on articles over time. Keep your d
 - **Ask AI for help.** Use ghost-text completion, independent research chats, alternative wording and titles, or targeted rewrites. Review proposed edits before accepting them.
 - **Review a whole document.** Choose corrections, clarity, or style. Accept or decline suggestions individually in the text, with an explanation beside each one.
 - **Work with images and voice.** Upload or generate images, crop and rotate them, edit with a prompt, and write or generate alt text. Dictate document passages with optional contextual refinement.
+- **Embed videos and code.** Use **Insert embed** in the writing toolbar and paste an HTTPS YouTube video or GitHub Gist URL. Videos use YouTube's privacy-enhanced player; Gists load GitHub's official embed inside an isolated, scrollable frame. External content needs an internet connection and may be unavailable or private. Each embed keeps a link to its source and a remove action. Ordinary pasted URLs stay links.
 - **Keep your work portable.** Browse version history, restore earlier versions, and export the current document or a saved version as Markdown with its images.
 
 The interface includes light, dark, and system appearance, resizable sidebars, mobile drawers, and a distraction-free Zen mode. Footer counters can show writing speed, words, sentences, paragraphs, links, and characters.
@@ -38,6 +39,11 @@ bun run start
 Open the gateway's URL, sign in, and create a document with the plus button beside a project. Write a paragraph, then use the document action menu to export it. A document without images downloads as `.md`; a document with images downloads as a ZIP containing Markdown and an `images/` folder.
 
 Writing, notes, history, and export work without an AI provider. Configure providers in **Settings → AI providers and tasks** when you want AI assistance.
+
+Embedded videos and Gists export as ordinary Markdown links with the title
+`schreibtisch:embed`. Other Markdown readers can open the original content;
+Schreibtisch restores the embed when importing those links. Export does not
+download or bundle external video or Gist content.
 
 ### Gateway and storage
 

@@ -71,3 +71,18 @@ test('pasted HTML tables retain editable header and body cells', () => {
   expect(markdown).toContain('**Native**');
   expect(markdown).toContain('support');
 });
+
+test('HTML media import allowlists supported providers instead of trusting arbitrary iframe sources', () => {
+  const { document } = parseHTML(
+    '<html><body><iframe src="https://www.youtube-nocookie.com/embed/M7lc1UVf-VE"></iframe><iframe src="https://evil.example/frame"></iframe><iframe src="javascript:alert(1)"></iframe></body></html>',
+  );
+  const editor = createDocumentEditor();
+  const body = editor.api.html.deserialize({ element: document.body });
+  expect(body.filter((node) => node.type === 'media_embed')).toEqual([
+    {
+      type: 'media_embed',
+      url: 'https://www.youtube.com/watch?v=M7lc1UVf-VE',
+      children: [{ text: '' }],
+    },
+  ]);
+});

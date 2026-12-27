@@ -1880,6 +1880,60 @@ button:hover {
   display: grid;
   gap: 12px;
 }
+.embed-form .field {
+  min-width: 0;
+  font-size: 16px;
+}
+.document-embed {
+  width: 100%;
+  min-width: 0;
+  margin: 16px 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  line-height: 1.5;
+}
+.document-embed-frame {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  border: 0;
+}
+.document-embed-youtube .document-embed-frame {
+  aspect-ratio: 16 / 9;
+  min-height: 200px;
+}
+.document-embed-gist .document-embed-frame {
+  height: 360px;
+  max-height: 60dvh;
+  background: white;
+}
+.document-embed-caption,
+.document-embed-unavailable {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  font: 13px/1.5 var(--font-sans);
+  color: var(--muted-foreground);
+}
+.document-embed-caption a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  overflow-wrap: anywhere;
+}
+@media (pointer: coarse) {
+  .document-embed-caption a,
+  .document-embed-caption button,
+  .document-embed-unavailable button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
 .link-selected-text {
   max-height: 100px;
   overflow: auto;

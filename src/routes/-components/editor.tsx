@@ -39,6 +39,12 @@ import { WriteWithAI } from './write-with-ai';
 import { SlashMenu } from './slash-menu';
 import type { AppCommand } from '../../components/command-palette';
 import type { KeyboardEvent } from 'react';
+import { EmbedDialog } from './embed-dialog';
+import { EmbedBlock } from './embed-block';
+import {
+  insertDocumentEmbed,
+  mediaEmbedConfiguration,
+} from '../../modules/documents/embeds';
 import { captureLink } from '../../modules/documents/links';
 import { createContext, useContext } from 'react';
 import { ImageActions } from './image-actions';
@@ -77,7 +83,7 @@ import {
 } from '@platejs/basic-nodes/react';
 import { LinkPlugin } from '@platejs/link/react';
 import { CodeBlockPlugin } from '@platejs/code-block/react';
-import { ImagePlugin } from '@platejs/media/react';
+import { ImagePlugin, MediaEmbedPlugin } from '@platejs/media/react';
 import { ListPlugin } from '@platejs/list/react';
 import { TablePlugin } from '@platejs/table/react';
 import { documentMarkdownPlugin } from '../../modules/documents/schema';
@@ -373,6 +379,7 @@ export function Editor({
           },
         },
       }),
+      MediaEmbedPlugin.configure(mediaEmbedConfiguration),
       documentMarkdownPlugin,
       sessionPlugin(doc, origin, documentId, generation),
       writingCopilot({
@@ -399,6 +406,7 @@ export function Editor({
         h6: Heading,
         blockquote: Blockquote,
         img: ImageBlock,
+        media_embed: EmbedBlock,
         code_block: CodeBlock,
         table: Table,
         tr: TableRow,
@@ -603,6 +611,30 @@ export function Editor({
     }
     setLinkPassage(passage);
   };
+  const [embedOpen, setEmbedOpen] = useState(false);
+  const embedRange = useRef<ReturnType<typeof editor.api.rangeRef> | null>(
+    null,
+  );
+  useEffect(
+    () => () => {
+      embedRange.current?.unref();
+    },
+    [],
+  );
+  const closeEmbed = () => {
+    const range = embedRange.current?.unref();
+    embedRange.current = null;
+    setEmbedOpen(false);
+    if (range) editor.tf.select(range);
+    editor.tf.focus();
+  };
+  const openEmbed = () => {
+    embedRange.current?.unref();
+    embedRange.current = editor.selection
+      ? editor.api.rangeRef(editor.selection)
+      : null;
+    setEmbedOpen(true);
+  };
   return (
     <ImageDocumentContext.Provider
       value={{
@@ -684,6 +716,7 @@ export function Editor({
             chatAvailable={chatAvailable}
             ready={ready}
             onLink={openLink}
+            onEmbed={openEmbed}
             onSelectionCommand={(command) =>
               selectionActions.current?.run(command)
             }
@@ -998,6 +1031,23 @@ export function Editor({
               documentId={documentId}
               onClose={() => {
                 setWriting(false);
+                editor.tf.focus();
+              }}
+            />
+          )}
+          {embedOpen && (
+            <EmbedDialog
+              onClose={closeEmbed}
+              onInsert={(url) => {
+                if (embedRange.current && !embedRange.current.current)
+                  throw new Error(
+                    'The insertion point was removed. Close this dialog and choose another paragraph.',
+                  );
+                const range = embedRange.current?.unref();
+                embedRange.current = null;
+                if (range) editor.tf.select(range);
+                insertDocumentEmbed(editor, url);
+                setEmbedOpen(false);
                 editor.tf.focus();
               }}
             />
