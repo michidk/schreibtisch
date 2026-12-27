@@ -9,7 +9,7 @@ import { metadataSchema } from '../modules/metadata/schema';
 import { Database } from 'bun:sqlite';
 import { drizzle } from 'drizzle-orm/bun-sqlite';
 import { migrate } from 'drizzle-orm/bun-sqlite/migrator';
-import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import { dirname, resolve } from 'node:path';
 import { mkdirSync } from 'node:fs';
 import * as Y from 'yjs';
@@ -581,11 +581,32 @@ export function openStore(path: string) {
         .where(eq(tables.versions.documentId, id))
         .orderBy(desc(tables.versions.createdAt), desc(sql`rowid`))
         .all(),
-    restore: (id: string, versionId: string, generation: number) =>
+    restore: (
+      id: string,
+      versionId: string,
+      generation: number,
+      preserveRunId?: string,
+    ) =>
       db.transaction(() => {
         const d = row(id);
         if (d.generation !== generation)
           throw new AppError(409, 'Document generation changed');
+        if (
+          preserveRunId &&
+          !db
+            .select()
+            .from(tables.runs)
+            .where(
+              and(
+                eq(tables.runs.id, preserveRunId),
+                eq(tables.runs.documentId, id),
+                eq(tables.runs.generation, generation),
+                eq(tables.runs.status, 'running'),
+              ),
+            )
+            .get()
+        )
+          throw new AppError(409, 'Restoring run is no longer active');
         const v = db
           .select()
           .from(tables.versions)
@@ -619,9 +640,15 @@ export function openStore(path: string) {
             and(
               eq(tables.runs.documentId, id),
               eq(tables.runs.status, 'running'),
+              preserveRunId ? ne(tables.runs.id, preserveRunId) : undefined,
             ),
           )
           .run();
+        if (preserveRunId)
+          db.update(tables.runs)
+            .set({ generation: generation + 1, updatedAt: Date.now() })
+            .where(eq(tables.runs.id, preserveRunId))
+            .run();
         emit('documents', id, { restored: true });
         return getDocument(id);
       }),

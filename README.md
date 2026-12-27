@@ -65,6 +65,10 @@ For a managed VibePod preview, reuse the existing `schreibtisch` preview. If non
 
 Use the document action menu for export, history, moving, duplication, and archiving. **Command/Ctrl+K** finds documents and actions. **Tab** accepts autocomplete, **Escape** dismisses it, and **Ctrl+Space** requests it explicitly. Videos and Gists export as source links; external content is not bundled.
 
+The writing agent can list saved versions and read their contents for comparison. When explicitly asked, it can restore a version it has inspected. Restoration saves the current live content as a checkpoint first and leaves the title, notes, metadata, and chat unchanged.
+
+Agent document and selection tools use Markdown source for both reading and writing, including links, images, headings, lists, tables, and code. Supported YouTube and GitHub Gist embeds use a standalone `[label](https://… "schreibtisch:embed")` paragraph; ordinary links remain links. The server retains inspected fingerprints for safe targeted edits without asking the agent to copy hashes. Selection fingerprints also reject intervening formatting or link changes.
+
 Ask the chat “where is this?” or “what did you just modify?” to temporarily highlight up to five passages and scroll to the first. Highlights do not edit the document or move your cursor. They clear after 10 seconds, with **Clear highlights**, or with **Escape**; use **Show in document** to replay them. On phones and tablets, the context drawer closes to reveal the passage.
 
 Chat context includes link labels and destination URLs, including embed sources, from selected passages or the block at your cursor. Attached passages retain those destinations too. These are source references, not fetched page contents; the assistant still needs to inspect sources to verify claims. Large reference lists are capped and marked as incomplete.

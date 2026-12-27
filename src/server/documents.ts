@@ -21,6 +21,7 @@ import {
   fromMarkdown,
   withBlockIds,
   toMarkdown,
+  parseBody,
 } from '../modules/documents/schema';
 
 export const roomName = (id: string, generation: number) =>
@@ -150,13 +151,14 @@ export function createCollaboration(store: Store) {
       editor: ReturnType<typeof bindDocument>['editor'],
       document: Document,
       flush: () => void,
+      origin: symbol,
     ) => T,
   ) => {
     const connection = await openDocument(id, generation);
     const document = connection.document!;
     const binding = bindDocument(document);
     try {
-      return fn(binding.editor, document, binding.flush);
+      return fn(binding.editor, document, binding.flush, binding.origin);
     } finally {
       binding.disconnect();
       await connection.disconnect();
@@ -190,34 +192,48 @@ export function createCollaboration(store: Store) {
           Math.max(0, start.path[0]! - 1),
           end.path[0]! + 2,
         );
+        const fragment = editor.api.fragment(range);
         return {
           id: passage.id,
+          sourceFormat: 'markdown' as const,
           text: passage.text,
+          markdown: toMarkdown(createDocumentEditor(parseBody(fragment))),
+          fingerprint: fingerprint(fragment),
           resources: captureChatResources(editor.api.fragment(range)),
           surroundingMarkdown: toMarkdown(createDocumentEditor(blocks)),
         };
       });
     },
-    async editPassage(passage: ChatPassage, text: string, operationId: string) {
+    async editPassage(
+      passage: ChatPassage,
+      markdown: string,
+      operationId: string,
+      expectedFingerprint?: string,
+    ) {
       return withEditor(
         passage.documentId,
         passage.generation,
-        (editor, doc, flush) => {
+        (editor, doc, flush, origin) => {
           const operations = doc.getMap('operations');
           if (operations.has(operationId))
             return { status: 'applied', duplicate: true, ...commit(doc) };
           const range = resolveChatPassage(editor, passage);
+          if (
+            expectedFingerprint !== undefined &&
+            fingerprint(editor.api.fragment(range)) !== expectedFingerprint
+          )
+            throw new Error(
+              'The referenced passage changed. Read it again before editing it.',
+            );
+          const nodes = withBlockIds(fromMarkdown(markdown));
           commit(doc);
           store.checkpoint(passage.documentId, 'Before AI passage edit');
-          doc.transact(
-            () => {
-              editor.tf.select(range);
-              editor.tf.insertText(text);
-              flush();
-              operations.set(operationId, { at: Date.now() });
-            },
-            { source: 'local', context: { operationId } },
-          );
+          doc.transact(() => {
+            editor.tf.select(range);
+            editor.tf.insertFragment(nodes);
+            flush();
+            operations.set(operationId, { at: Date.now() });
+          }, origin);
           const receipt = commit(doc);
           store.checkpoint(passage.documentId, 'AI passage edit');
           store.emit('documents', passage.documentId);
@@ -234,24 +250,26 @@ export function createCollaboration(store: Store) {
       markdown: string;
       mode: 'replace' | 'append';
     }) {
-      return withEditor(input.id, input.generation, (editor, doc, flush) => {
-        commit(doc);
-        const operations = doc.getMap('operations');
-        if (operations.has(input.operationId))
-          return { status: 'applied', ...commit(doc), duplicate: true };
-        const index = input.blockId
-          ? editor.children.findIndex((n) => n.id === input.blockId)
-          : -1;
-        if (
-          input.mode === 'replace' &&
-          (index < 0 ||
-            fingerprint(editor.children[index]) !== input.expectedFingerprint)
-        )
-          return { status: 'conflict', blocks: editor.children };
-        store.checkpoint(input.id, 'Before AI edit');
-        const nodes = withBlockIds(fromMarkdown(input.markdown));
-        doc.transact(
-          () => {
+      return withEditor(
+        input.id,
+        input.generation,
+        (editor, doc, flush, origin) => {
+          commit(doc);
+          const operations = doc.getMap('operations');
+          if (operations.has(input.operationId))
+            return { status: 'applied', ...commit(doc), duplicate: true };
+          const index = input.blockId
+            ? editor.children.findIndex((n) => n.id === input.blockId)
+            : -1;
+          if (
+            input.mode === 'replace' &&
+            (index < 0 ||
+              fingerprint(editor.children[index]) !== input.expectedFingerprint)
+          )
+            return { status: 'conflict', blocks: editor.children };
+          store.checkpoint(input.id, 'Before AI edit');
+          const nodes = withBlockIds(fromMarkdown(input.markdown));
+          doc.transact(() => {
             if (input.mode === 'replace') {
               editor.tf.removeNodes({ at: [index] });
               editor.tf.insertNodes(nodes, { at: [index] });
@@ -259,20 +277,29 @@ export function createCollaboration(store: Store) {
               editor.tf.insertNodes(nodes, { at: [editor.children.length] });
             flush();
             operations.set(input.operationId, { at: Date.now() });
-          },
-          { source: 'local', context: { operationId: input.operationId } },
-        );
-        const receipt = commit(doc);
-        store.checkpoint(input.id, 'AI edit');
-        store.emit('documents', input.id);
-        return { status: 'applied', ...receipt };
-      });
+          }, origin);
+          const receipt = commit(doc);
+          store.checkpoint(input.id, 'AI edit');
+          store.emit('documents', input.id);
+          return { status: 'applied', ...receipt };
+        },
+      );
     },
-    async restore(id: string, versionId: string, generation: number) {
+    async restore(
+      id: string,
+      versionId: string,
+      generation: number,
+      preserveRunId?: string,
+    ) {
       const connection = await openDocument(id, generation);
       try {
         commit(connection.document!);
-        const restored = store.restore(id, versionId, generation);
+        const restored = store.restore(
+          id,
+          versionId,
+          generation,
+          preserveRunId,
+        );
         hocuspocus.closeConnections(roomName(id, generation));
         return restored;
       } finally {

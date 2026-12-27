@@ -3,7 +3,7 @@ import { openStore } from '../../src/server/store';
 import { createCollaboration } from '../../src/server/documents';
 import { fingerprint } from '../../src/modules/documents/schema';
 import { bindDocument } from '../../src/modules/documents/binding';
-import { slateNodesToInsertDelta } from '@slate-yjs/core';
+import { slateNodesToInsertDelta, YjsEditor } from '@slate-yjs/core';
 import * as Y from 'yjs';
 import { eq } from 'drizzle-orm';
 import { documents } from '../../src/server/db/schema';
@@ -96,7 +96,9 @@ test('AI reads repair IDs removed by a connected client and synchronize them bac
   try {
     binding.editor.tf.insertText('Client paragraph.');
     binding.editor.tf.unsetNodes('id', { at: [0] });
-    binding.flush();
+    if (!YjsEditor.isYjsEditor(binding.editor))
+      throw new Error('Missing binding');
+    YjsEditor.flushLocalChanges(binding.editor);
     expect(binding.editor.children[0]!.id).toBeUndefined();
     const current = await sync.read(document.id, 1);
     expect(typeof current.blocks[0]!.id).toBe('string');

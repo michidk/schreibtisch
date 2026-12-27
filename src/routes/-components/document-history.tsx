@@ -356,7 +356,7 @@ function HistoryBrowser({
                   )}
                 </ScrollArea>
               )}
-              <div className="history-export-action">
+              <div className="history-version-actions">
                 <ActionTooltip
                   label="Export this version"
                   description="Download this snapshot as Markdown, bundled with its images when present."
@@ -373,8 +373,24 @@ function HistoryBrowser({
                     Export this version
                   </Button>
                 </ActionTooltip>
+                {confirmRestore !== detail.data.id && (
+                  <ActionTooltip
+                    label="Restore this version"
+                    description="Review the confirmation before replacing the document content. Your current content is saved first."
+                  >
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={busy || document.archived}
+                      onClick={() => setConfirmRestore(detail.data!.id)}
+                    >
+                      <ArchiveRestore />
+                      Restore this version
+                    </Button>
+                  </ActionTooltip>
+                )}
               </div>
-              {confirmRestore === detail.data.id ? (
+              {confirmRestore === detail.data.id && (
                 <div className="history-restore-confirmation">
                   <p>
                     Restore this version’s content? Your current content will be
@@ -416,18 +432,6 @@ function HistoryBrowser({
                       {busy ? 'Restoring…' : 'Restore version'}
                     </Button>
                   </div>
-                </div>
-              ) : (
-                <div className="dialog-actions">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={busy || document.archived}
-                    onClick={() => setConfirmRestore(detail.data!.id)}
-                  >
-                    <ArchiveRestore />
-                    Restore this version
-                  </Button>
                 </div>
               )}
             </>

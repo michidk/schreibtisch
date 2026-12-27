@@ -43,11 +43,17 @@ export const fromMarkdown = (text: string): Value => {
 export const emptyDocument = (): Value => [
   { type: 'p', id: crypto.randomUUID(), children: [{ text: '' }] },
 ];
-export const withBlockIds = (value: Value): Value =>
-  value.map((node) => ({
-    ...node,
-    id: typeof node.id === 'string' ? node.id : crypto.randomUUID(),
-  }));
+export const withBlockIds = (value: Value): Value => {
+  const used = new Set<string>();
+  return value.map((node) => {
+    const id =
+      typeof node.id === 'string' && node.id.length > 0 && !used.has(node.id)
+        ? node.id
+        : crypto.randomUUID();
+    used.add(id);
+    return { ...node, id };
+  });
+};
 export const fingerprint = (value: unknown) =>
   new Bun.CryptoHasher('sha256')
     .update(
