@@ -38,20 +38,23 @@ import {
   locateChanges,
   proposedChangesSchema,
 } from '../modules/documents/document-review';
-import { eq, and, asc } from 'drizzle-orm';
-import type { Store } from './store';
+import { eq, and, asc, desc } from 'drizzle-orm';
+import { AppError, type Store } from './store';
 import type { Collaboration } from './documents';
 import { conversations, messages, runs } from './db/schema';
 import { fingerprint } from '../modules/documents/schema';
 import { addReference, addReferenceSchema } from './references';
 import { readSource, searchWeb } from './network';
 import { generateConversationTitle } from './chat-titles';
+import { cancelQueuedRun, moveQueuedRun } from './chat-queue';
 
 export function createAI(store: Store, sync: Collaboration, dataDir: string) {
   const model = () => taskModel(store, 'chat');
   const inFlight = new Map<string, Promise<void>>();
   const active = new Map<string, AbortController>();
   const busy = new Set<string>();
+  const steering = new Set<string>();
+  const deletingConversations = new Set<string>();
   let closed = false;
   const style = (documentId: string) =>
     [
@@ -477,6 +480,17 @@ export function createAI(store: Store, sync: Collaboration, dataDir: string) {
         controller.signal,
       );
     } catch (error) {
+      if (steering.has(run.id) && output)
+        store.db
+          .insert(messages)
+          .values({
+            id: crypto.randomUUID(),
+            conversationId: run.conversationId,
+            role: 'assistant',
+            content: output,
+            createdAt: Date.now(),
+          })
+          .run();
       store.db
         .update(runs)
         .set({
@@ -486,13 +500,18 @@ export function createAI(store: Store, sync: Collaboration, dataDir: string) {
               ? 'cancelled'
               : 'failed',
           output,
-          error: error instanceof Error ? error.message : 'Generation failed',
+          error: steering.has(run.id)
+            ? 'Interrupted by a steering message'
+            : error instanceof Error
+              ? error.message
+              : 'Generation failed',
           updatedAt: Date.now(),
         })
         .where(eq(runs.id, run.id))
         .run();
       store.emit('run', run.documentId, { id: run.id });
     } finally {
+      steering.delete(run.id);
       active.delete(run.id);
       busy.delete(run.conversationId);
       if (!closed) void pump();
@@ -504,10 +523,13 @@ export function createAI(store: Store, sync: Collaboration, dataDir: string) {
       .select()
       .from(runs)
       .where(eq(runs.status, 'queued'))
-      .orderBy(asc(runs.createdAt))
+      .orderBy(asc(runs.createdAt), asc(runs.id))
       .all()) {
       if (active.size >= Number(process.env.AI_CONCURRENCY ?? 2)) break;
-      if (!busy.has(run.conversationId)) {
+      if (
+        !busy.has(run.conversationId) &&
+        !deletingConversations.has(run.conversationId)
+      ) {
         const task = execute(run);
         inFlight.set(run.id, task);
         void task.finally(() => inFlight.delete(run.id));
@@ -526,7 +548,73 @@ export function createAI(store: Store, sync: Collaboration, dataDir: string) {
   void pump();
   return {
     style,
+    deleteConversation: async (id: string) => {
+      const conversation = store.db
+        .select()
+        .from(conversations)
+        .where(eq(conversations.id, id))
+        .get();
+      if (!conversation) throw new AppError(404, 'Conversation not found');
+      if (deletingConversations.has(id))
+        throw new AppError(409, 'Conversation is already being deleted');
+      deletingConversations.add(id);
+      try {
+        const jobs = store.db
+          .select()
+          .from(runs)
+          .where(eq(runs.conversationId, id))
+          .all();
+        store.db
+          .update(runs)
+          .set({ status: 'cancelled', updatedAt: Date.now() })
+          .where(and(eq(runs.conversationId, id), eq(runs.status, 'queued')))
+          .run();
+        for (const job of jobs) active.get(job.id)?.abort();
+        await Promise.allSettled(
+          jobs.flatMap((job) => {
+            const task = inFlight.get(job.id);
+            return task ? [task] : [];
+          }),
+        );
+        store.db.transaction(() => {
+          store.db
+            .delete(messages)
+            .where(eq(messages.conversationId, id))
+            .run();
+          store.db.delete(runs).where(eq(runs.conversationId, id)).run();
+          store.db.delete(conversations).where(eq(conversations.id, id)).run();
+          store.emit('conversation', conversation.documentId, { id });
+        });
+      } finally {
+        deletingConversations.delete(id);
+      }
+    },
+    cancelQueued: (id: string) => cancelQueuedRun(store, id),
+    moveQueued: (id: string, direction: 'up' | 'down') => {
+      moveQueuedRun(store, id, direction);
+      void pump();
+    },
+    steer: (id: string) => {
+      const selected = moveQueuedRun(store, id, 'first');
+      for (const [activeId, controller] of active) {
+        const current = store.db
+          .select()
+          .from(runs)
+          .where(eq(runs.id, activeId))
+          .get();
+        if (
+          current?.conversationId === selected.conversationId &&
+          current.status === 'running'
+        ) {
+          steering.add(activeId);
+          controller.abort();
+        }
+      }
+      void pump();
+    },
     enqueue: (conversationId: string, input: string) => {
+      if (deletingConversations.has(conversationId))
+        throw new AppError(409, 'Conversation is being deleted');
       if (!taskAvailable(store, 'chat'))
         throw new Error('Configure a chat provider in Global settings');
       const c = store.db
@@ -534,9 +622,21 @@ export function createAI(store: Store, sync: Collaboration, dataDir: string) {
         .from(conversations)
         .where(eq(conversations.id, conversationId))
         .get();
-      if (!c) throw new Error('Conversation not found');
+      if (!c) throw new AppError(404, 'Conversation not found');
       const d = store.getDocument(c.documentId);
       const id = crypto.randomUUID();
+      const lastQueued = store.db
+        .select()
+        .from(runs)
+        .where(
+          and(
+            eq(runs.conversationId, conversationId),
+            eq(runs.status, 'queued'),
+          ),
+        )
+        .orderBy(desc(runs.createdAt))
+        .limit(1)
+        .get();
       store.db
         .insert(runs)
         .values({
@@ -546,7 +646,7 @@ export function createAI(store: Store, sync: Collaboration, dataDir: string) {
           generation: d.generation,
           status: 'queued',
           input,
-          createdAt: Date.now(),
+          createdAt: Math.max(Date.now(), (lastQueued?.createdAt ?? 0) + 1),
           updatedAt: Date.now(),
         })
         .run();

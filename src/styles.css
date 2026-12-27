@@ -739,6 +739,33 @@ button:hover {
   border-radius: 50%;
   animation: pulse 1.5s infinite;
 }
+.chat-queue {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 24px;
+  overflow-wrap: anywhere;
+}
+.chat-queue-item {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--muted);
+}
+.chat-queue-preview {
+  max-height: 160px;
+  overflow: auto;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+@media (pointer: coarse) {
+  .chat-queue button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
 .chat-composer-wrap {
   flex-shrink: 0;
   min-width: 0;

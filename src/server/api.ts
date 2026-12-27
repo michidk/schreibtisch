@@ -821,6 +821,10 @@ export function createRuntime(databasePath?: string) {
           .where(eq(schema.conversations.id, id))
           .get();
         if (!conversation) throw new AppError(404, 'Conversation not found');
+        if (request.method === 'DELETE') {
+          await ai.deleteConversation(id);
+          return json({ ok: true });
+        }
         if (request.method === 'GET')
           return json({
             conversation,
@@ -834,7 +838,7 @@ export function createRuntime(databasePath?: string) {
               .select()
               .from(schema.runs)
               .where(eq(schema.runs.conversationId, id))
-              .orderBy(asc(schema.runs.createdAt))
+              .orderBy(asc(schema.runs.createdAt), asc(schema.runs.id))
               .all(),
           });
         if (request.method === 'PATCH')
@@ -876,6 +880,15 @@ export function createRuntime(databasePath?: string) {
             202,
           );
         }
+      }
+      if (path[1] === 'runs' && id && !path[3] && request.method === 'PATCH') {
+        const { action } = z
+          .object({ action: z.enum(['up', 'down', 'steer', 'cancel']) })
+          .parse(await request.json());
+        if (action === 'steer') ai.steer(id);
+        else if (action === 'cancel') ai.cancelQueued(id);
+        else ai.moveQueued(id, action);
+        return json({ ok: true });
       }
       if (path[1] === 'runs' && id && request.method === 'DELETE') {
         ai.stop(id);

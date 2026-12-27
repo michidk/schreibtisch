@@ -1,14 +1,15 @@
-import { SelectField } from '../../components/select-field';
+import { ConversationPicker } from '../../components/conversation-picker';
 import { ChatAvailability } from '../../platform/notice';
 import { Textarea } from '../../components/ui/textarea';
 import { TextDictation } from '../../components/text-dictation';
 import { IconButton } from '../../components/icon-button';
+import { ActionTooltip } from '../../components/action-tooltip';
 import { ScrollArea } from '../../components/ui/scroll-area';
 import { ContextSkeleton } from '../../components/writing-skeleton';
 import { useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
-import { Plus, X, Square, ArrowUp, Pencil } from 'lucide-react';
+import { Plus, X, Square, ArrowUp, ArrowDown, Pencil } from 'lucide-react';
 import {
   api,
   chatSchema,
@@ -158,7 +159,19 @@ export function Chat({
   });
   const [text, setText] = useState(() => readDraft(conversation));
   const [sending, setSending] = useState(false);
+  const [queuePending, setQueuePending] = useState(false);
   const [creating, setCreating] = useState(false);
+  const client = useQueryClient();
+  const [deleteTarget, setDeleteTarget] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const [deletedIds, setDeletedIds] = useState<string[]>([]);
+  const availableConversations = document.conversations.filter(
+    (item) => !deletedIds.includes(item.id),
+  );
   const [renaming, setRenaming] = useState<{
     id: string;
     title: string;
@@ -175,16 +188,19 @@ export function Chat({
       localStorage.setItem(draftKey(conversation), value);
     } catch {}
   };
-  const selectConversation = (id: string) => {
+  const selectConversation = (id: string | null) => {
     highlightReceiver.reset();
     setConversation(id);
     setText(readDraft(id));
     following.current = true;
     try {
-      localStorage.setItem(activeKey, id);
+      if (id) localStorage.setItem(activeKey, id);
+      else localStorage.removeItem(activeKey);
     } catch {}
   };
   const bottom = useRef<HTMLDivElement>(null);
+  const conversationTrigger = useRef<HTMLButtonElement>(null);
+  const deleteCancel = useRef<HTMLButtonElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const lastPassageId = passages.at(-1)?.id;
   useEffect(() => {
@@ -240,19 +256,43 @@ export function Chat({
     invalidate();
     return c.id;
   };
-  const active =
-    query.data?.runs.filter(
-      (r) => r.status === 'running' || r.status === 'queued',
-    ) ?? [];
+  const active = query.data?.runs.filter((r) => r.status === 'running') ?? [];
+  const queued =
+    query.data?.runs.filter((run) => run.status === 'queued') ?? [];
+  const updateQueue = async (
+    id: string,
+    action: 'up' | 'down' | 'steer' | 'cancel',
+  ) => {
+    if (queuePending) return;
+    setQueuePending(true);
+    try {
+      await api(`/api/runs/${id}`, okSchema, {
+        method: 'PATCH',
+        body: { action },
+      });
+      invalidate();
+      await query.refetch();
+    } catch (error) {
+      onError(
+        error instanceof Error
+          ? error.message
+          : 'Could not update queued message',
+      );
+      await query.refetch();
+    } finally {
+      setQueuePending(false);
+    }
+  };
   useEffect(() => {
     if (following.current) bottom.current?.scrollIntoView({ block: 'end' });
   }, [
     conversation,
     query.data?.messages.length,
+    query.data?.runs.map((run) => `${run.id}:${run.status}`).join(','),
     query.data?.runs.map((r) => r.output).join(''),
   ]);
   const submit = async () => {
-    if (!aiAvailable || sending || creating || !text.trim()) return;
+    if (!aiAvailable || sending || creating || deleting || !text.trim()) return;
     setSending(true);
     try {
       const editorContext = getEditorContext();
@@ -280,33 +320,23 @@ export function Chat({
   return (
     <div className="chat-pane">
       <div className="chat-top">
-        <SelectField
-          aria-label="Conversation"
-          className="flex-1"
-          value={conversation ?? ''}
-          disabled={
-            sending ||
-            creating ||
-            (!aiAvailable && document.conversations.length === 0)
-          }
-          onValueChange={selectConversation}
-          options={[
-            ...(!conversation ||
-            !document.conversations.some((item) => item.id === conversation)
-              ? [{ value: conversation ?? '', label: 'New conversation' }]
-              : []),
-            ...document.conversations.map((item) => ({
-              value: item.id,
-              label: item.title,
-            })),
-          ]}
+        <ConversationPicker
+          triggerRef={conversationTrigger}
+          value={conversation}
+          disabled={sending || creating || deleting}
+          onSelect={selectConversation}
+          conversations={availableConversations}
+          onDelete={(target) => {
+            setDeleteError('');
+            setDeleteTarget(target);
+          }}
         />
         <IconButton
           variant="ghost"
           size="icon-sm"
           aria-label="Rename conversation"
           description="Set your own chat title. Automatic naming will keep your chosen name."
-          disabled={!conversation}
+          disabled={!conversation || deleting}
           onClick={() => {
             if (!conversation) return;
             const current =
@@ -323,7 +353,7 @@ export function Chat({
           size="icon-sm"
           aria-label="New conversation"
           description="Start a separate chat for this document. Existing conversations keep their history."
-          disabled={!aiAvailable || creating || sending}
+          disabled={!aiAvailable || creating || sending || deleting}
           onClick={async () => {
             setCreating(true);
             try {
@@ -421,6 +451,79 @@ export function Chat({
           </form>
         </DialogContent>
       </Dialog>
+      <Dialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDeleteTarget(null);
+        }}
+      >
+        <DialogContent
+          showCloseButton={!deleting}
+          initialFocus={deleteCancel}
+          finalFocus={conversationTrigger}
+        >
+          <DialogHeader>
+            <DialogTitle>Delete conversation?</DialogTitle>
+            <DialogDescription className="break-words [overflow-wrap:anywhere]">
+              “{deleteTarget?.title}” and its message history will be
+              permanently deleted. Running replies will stop and queued messages
+              will be cancelled. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          {deleteError && <p role="alert">{deleteError}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              variant="outline"
+              ref={deleteCancel}
+              disabled={deleting}
+              onClick={() => setDeleteTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={deleting}
+              onClick={async () => {
+                if (!deleteTarget || deleting) return;
+                const target = deleteTarget;
+                setDeleting(true);
+                setDeleteError('');
+                try {
+                  await api(`/api/conversations/${target.id}`, okSchema, {
+                    method: 'DELETE',
+                  });
+                  setDeletedIds((ids) => [...ids, target.id]);
+                  if (conversation === target.id)
+                    selectConversation(
+                      availableConversations.find(
+                        (item) => item.id !== target.id,
+                      )?.id ?? null,
+                    );
+                  try {
+                    localStorage.removeItem(draftKey(target.id));
+                  } catch {}
+                  client.removeQueries({
+                    queryKey: ['chat', target.id],
+                    exact: true,
+                  });
+                  setDeleteTarget(null);
+                  invalidate();
+                } catch (error) {
+                  setDeleteError(
+                    error instanceof Error
+                      ? error.message
+                      : 'Could not delete conversation',
+                  );
+                } finally {
+                  setDeleting(false);
+                }
+              }}
+            >
+              {deleting ? 'Deleting…' : 'Delete conversation'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <ScrollArea
         className="chat-messages"
         onScrollCapture={(event) => {
@@ -480,10 +583,9 @@ export function Chat({
           </div>
         ))}
         {query.data?.runs
-          .filter((r) => r.status !== 'completed')
+          .filter((r) => r.status !== 'completed' && r.status !== 'queued')
           .map((r) => (
             <div className="message message-run" key={r.id}>
-              {r.status === 'queued' && <p>Queued</p>}
               {r.status === 'running' && (
                 <>
                   <span className="message-author">
@@ -494,7 +596,9 @@ export function Chat({
               )}
               {['failed', 'interrupted', 'cancelled'].includes(r.status) && (
                 <>
-                  <Markdown>{r.output}</Markdown>
+                  {r.error !== 'Interrupted by a steering message' && (
+                    <Markdown>{r.output}</Markdown>
+                  )}
                   <p className="run-status">
                     {r.status}
                     {r.error ? ` · ${r.error}` : ''}
@@ -503,6 +607,74 @@ export function Chat({
               )}
             </div>
           ))}
+        {queued.length > 0 && (
+          <section aria-label="Queued messages" className="chat-queue">
+            <h3 className="text-sm font-medium">
+              Queued messages ({queued.length})
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Messages run in this order after the current reply. Send as steer
+              interrupts that reply and sends the selected message next.
+            </p>
+            <ol className="flex min-w-0 flex-col gap-3">
+              {queued.map((run, index) => {
+                const decoded = decodeChatMessage(run.input);
+                return (
+                  <li key={run.id} className="chat-queue-item">
+                    <span className="message-author">Queued · {index + 1}</span>
+                    {decoded.passages.map((passage) => (
+                      <blockquote className="chat-passage" key={passage.id}>
+                        {passage.text}
+                      </blockquote>
+                    ))}
+                    <div className="chat-queue-preview">
+                      <Markdown>{decoded.message}</Markdown>
+                    </div>
+                    <div className="flex min-w-0 flex-wrap items-center gap-1">
+                      <ActionTooltip
+                        label="Send as steer"
+                        description="Interrupt the current reply and send this message next. Other queued messages keep their order."
+                      >
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={queuePending}
+                          onClick={() => void updateQueue(run.id, 'steer')}
+                        >
+                          Send as steer
+                        </Button>
+                      </ActionTooltip>
+                      <IconButton
+                        aria-label={`Move queued message ${index + 1} up`}
+                        description="Send this message before the previous queued message."
+                        disabled={queuePending || index === 0}
+                        onClick={() => void updateQueue(run.id, 'up')}
+                      >
+                        <ArrowUp />
+                      </IconButton>
+                      <IconButton
+                        aria-label={`Move queued message ${index + 1} down`}
+                        description="Send this message after the next queued message."
+                        disabled={queuePending || index === queued.length - 1}
+                        onClick={() => void updateQueue(run.id, 'down')}
+                      >
+                        <ArrowDown />
+                      </IconButton>
+                      <IconButton
+                        aria-label={`Cancel queued message ${index + 1}`}
+                        description="Remove this message from the queue without sending it."
+                        disabled={queuePending}
+                        onClick={() => void updateQueue(run.id, 'cancel')}
+                      >
+                        <X />
+                      </IconButton>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        )}
         <div ref={bottom} />
       </ScrollArea>
       <div className="chat-composer-wrap">
