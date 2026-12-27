@@ -361,7 +361,7 @@ button:hover {
   overflow: hidden;
 }
 .topbar-actions {
-  gap: 4px;
+  gap: 8px;
   color: var(--muted-foreground);
 }
 .save-status {
@@ -1781,6 +1781,7 @@ button:hover {
 .writing-app.is-zen > .document-sidebar,
 .writing-app.is-zen > .context-sidebar,
 .writing-app.is-zen .topbar,
+.writing-app.is-zen .document-title > .tag-picker,
 .writing-app.is-zen .editor-toolbar {
   display: none;
 }
@@ -2805,7 +2806,7 @@ pre,
   }
   .topbar-actions {
     flex-shrink: 0;
-    gap: 0;
+    gap: 8px;
   }
   .breadcrumb,
   .breadcrumb-slash {
