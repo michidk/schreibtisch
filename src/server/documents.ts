@@ -3,6 +3,7 @@ import {
   type ChatPassage,
 } from '../modules/documents/chat-passage';
 import { RangeApi } from 'platejs';
+import { captureChatResources } from '../modules/documents/chat-resources';
 import {
   captureTextHighlight,
   type highlightTextInputSchema,
@@ -192,6 +193,7 @@ export function createCollaboration(store: Store) {
         return {
           id: passage.id,
           text: passage.text,
+          resources: captureChatResources(editor.api.fragment(range)),
           surroundingMarkdown: toMarkdown(createDocumentEditor(blocks)),
         };
       });

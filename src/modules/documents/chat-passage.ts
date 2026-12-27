@@ -7,6 +7,7 @@ import {
   relativePositionToSlatePoint,
 } from '@slate-yjs/core';
 import * as Y from 'yjs';
+import { captureChatResources, chatResourcesSchema } from './chat-resources';
 
 const positionSchema = z
   .array(z.number().int().min(0).max(255))
@@ -17,6 +18,7 @@ export const chatPassageSchema = z.object({
   documentId: z.string(),
   generation: z.number().int().positive(),
   text: z.string().min(1).max(10000),
+  resources: chatResourcesSchema.optional(),
   anchor: positionSchema,
   focus: positionSchema,
 });
@@ -35,6 +37,11 @@ export const chatEditorContextSchema = z.object({
   selectedText: z.string().max(10000),
   selectionTruncated: z.boolean(),
   after: z.string().max(1600),
+  resources: chatResourcesSchema
+    .extend({
+      scope: z.enum(['selection', 'focusBlock']),
+    })
+    .optional(),
   passage: chatPassageSchema.optional(),
 });
 export type ChatEditorContext = z.infer<typeof chatEditorContextSchema>;
@@ -100,6 +107,7 @@ export function captureChatPassage(
     documentId,
     generation,
     text,
+    resources: captureChatResources(editor.api.fragment(range)),
     anchor: Array.from(Y.encodeRelativePosition(anchor)),
     focus: Array.from(Y.encodeRelativePosition(endPosition)),
   });

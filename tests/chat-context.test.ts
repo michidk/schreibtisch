@@ -68,6 +68,98 @@ test('cursor context captures its exact position and bounded surrounding text wi
   }
 });
 
+test('selection attachments and automatic context preserve destinations, while reads refresh them', async () => {
+  const current = await fixture();
+  try {
+    current.editor.tf.insertNodes(
+      {
+        type: 'p',
+        children: [
+          { text: 'See ' },
+          {
+            type: 'a',
+            url: 'https://github.com/example/game',
+            children: [{ text: 'the ', bold: true }, { text: 'game' }],
+          },
+          { text: ' now.' },
+        ],
+      },
+      { at: [1] },
+    );
+    current.editor.tf.insertNodes(
+      {
+        type: 'media_embed',
+        url: 'https://gist.github.com/octocat/6cad326836d38bd3a7ae',
+        children: [{ text: '' }],
+      },
+      { at: [2] },
+    );
+    current.editor.tf.select({
+      anchor: { path: [1, 0], offset: 0 },
+      focus: { path: [2, 0], offset: 0 },
+    });
+    const context = captureChatEditorContext(
+      current.editor,
+      current.document.id,
+      1,
+    )!;
+    expect(context.resources?.scope).toBe('selection');
+    expect(context.resources?.items).toEqual([
+      {
+        kind: 'link',
+        label: 'the game',
+        url: 'https://github.com/example/game',
+      },
+      {
+        kind: 'embed',
+        label: '',
+        url: 'https://gist.github.com/octocat/6cad326836d38bd3a7ae',
+      },
+    ]);
+    expect(context.passage?.resources?.items).toEqual(context.resources?.items);
+    const decoded = decodeChatMessage(
+      encodeChatMessage('Research this', [context.passage!], context),
+    );
+    expect(decoded.passages[0]?.resources).toEqual(context.passage?.resources);
+    expect(decoded.editorContext?.resources).toEqual(context.resources);
+    expect(chatEditorContextPrompt(context)).toContain(
+      'https://github.com/example/game',
+    );
+    expect(chatEditorContextPrompt(context)).toContain(
+      'not fetched page contents',
+    );
+    current.editor.tf.setNodes(
+      { url: 'https://github.com/example/new-game' },
+      { at: [1, 1] },
+    );
+    const read = await current.sync.readPassage(context.passage!);
+    expect(read.resources.items[0]?.url).toBe(
+      'https://github.com/example/new-game',
+    );
+    expect(context.passage?.resources?.items[0]?.url).toBe(
+      'https://github.com/example/game',
+    );
+    current.editor.tf.select({ path: [1, 1, 0], offset: 1 });
+    const cursor = captureChatEditorContext(
+      current.editor,
+      current.document.id,
+      1,
+    )!;
+    expect(cursor.resources?.scope).toBe('focusBlock');
+    expect(cursor.resources?.items[0]?.url).toBe(
+      'https://github.com/example/new-game',
+    );
+    expect(cursor.selectedText).toBe('');
+    current.editor.tf.select({ path: [2, 0], offset: 0 });
+    expect(
+      captureChatEditorContext(current.editor, current.document.id, 1)
+        ?.resources?.items[0]?.kind,
+    ).toBe('embed');
+  } finally {
+    await current.close();
+  }
+});
+
 test('backward selections are included automatically and safely edit only the selected passage', async () => {
   const current = await fixture();
   try {
@@ -290,6 +382,14 @@ test('chat API validates document scope and forwards automatic context and selec
       anchor: { path: [0, 0], offset: 8 },
       focus: { path: [0, 0], offset: 23 },
     });
+    binding.editor.tf.wrapNodes(
+      {
+        type: 'a',
+        url: 'https://github.com/example/research-source',
+        children: [],
+      },
+      { at: binding.editor.selection!, split: true },
+    );
     const context = captureChatEditorContext(binding.editor, document.id, 1)!;
     const send = (editorContext: unknown) =>
       runtime.api(
@@ -304,6 +404,7 @@ test('chat API validates document scope and forwards automatic context and selec
             },
             body: JSON.stringify({
               message: 'Make this clearer here',
+              passages: [context.passage],
               editorContext,
             }),
           },
@@ -342,12 +443,18 @@ test('chat API validates document scope and forwards automatic context and selec
       'Editor context captured when this message was sent',
     );
     expect(serialized).toContain(context.passage!.id);
+    expect(serialized).toContain('https://github.com/example/research-source');
+    expect(serialized).toContain('Link and embed destinations');
     expect(serialized).toContain('readPassage');
     expect(serialized).toContain('editPassage');
     expect(
       decodeChatMessage(runtime.store.db.select().from(runs).get()!.input)
         .editorContext,
     ).toEqual(context);
+    expect(
+      decodeChatMessage(runtime.store.db.select().from(runs).get()!.input)
+        .passages[0]?.resources?.items[0]?.url,
+    ).toBe('https://github.com/example/research-source');
   } finally {
     binding.disconnect();
     await connection.disconnect();
