@@ -28,6 +28,7 @@
     "@platejs/list": "^53.3.13",
     "@platejs/markdown": "^53.5.3",
     "@platejs/media": "^53.1.4",
+    "@platejs/table": "53.0.9",
     "@platejs/yjs": "^53.5.6",
     "@slate-yjs/core": "^1.1.1",
     "@tanstack/react-hotkeys": "0.31.0",

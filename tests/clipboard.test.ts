@@ -51,3 +51,23 @@ test('responsive image fallback uses a full source and strips active clipboard c
   expect(html).toContain('src="https://cdn.example/b.png"');
   expect(html).not.toContain('<script');
 });
+
+test('pasted HTML tables retain editable header and body cells', () => {
+  const { document } = parseHTML(
+    '<html><body><table><thead><tr><th>Approach</th><th>Benefit</th></tr></thead><tbody><tr><td>Source port</td><td><strong>Native</strong> support</td></tr></tbody></table></body></html>',
+  );
+  prepareClipboardHTML('', document);
+  const editor = createDocumentEditor();
+  const value = editor.api.html.deserialize({ element: document.body });
+  expect(value[0]).toMatchObject({
+    type: 'table',
+    children: [
+      { type: 'tr', children: [{ type: 'th' }, { type: 'th' }] },
+      { type: 'tr', children: [{ type: 'td' }, { type: 'td' }] },
+    ],
+  });
+  const markdown = toMarkdown(createDocumentEditor(parseBody(value)));
+  expect(markdown).toContain('| Approach');
+  expect(markdown).toContain('**Native**');
+  expect(markdown).toContain('support');
+});

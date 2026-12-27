@@ -79,7 +79,8 @@ import { LinkPlugin } from '@platejs/link/react';
 import { CodeBlockPlugin } from '@platejs/code-block/react';
 import { ImagePlugin } from '@platejs/media/react';
 import { ListPlugin } from '@platejs/list/react';
-import { MarkdownPlugin } from '@platejs/markdown';
+import { TablePlugin } from '@platejs/table/react';
+import { documentMarkdownPlugin } from '../../modules/documents/schema';
 import { YjsPlugin } from '@platejs/yjs/react';
 import { openSession, sessionPlugin } from '../../platform/editor-session';
 import { CopilotPlugin } from '@platejs/ai/react';
@@ -237,6 +238,21 @@ function Blockquote(props: PlateElementProps) {
     </PlateElement>
   );
 }
+function Table(props: PlateElementProps) {
+  return (
+    <PlateElement {...props} as="table">
+      <tbody>{props.children}</tbody>
+    </PlateElement>
+  );
+}
+function TableRow(props: PlateElementProps) {
+  return <PlateElement {...props} as="tr" />;
+}
+function TableCell(props: PlateElementProps) {
+  return (
+    <PlateElement {...props} as={props.element.type === 'th' ? 'th' : 'td'} />
+  );
+}
 export function Editor({
   documentId,
   generation,
@@ -336,6 +352,7 @@ export function Editor({
         .extendPlugin(UnderlinePlugin, { shortcuts: { toggle: null } }),
       LinkPlugin,
       ListPlugin,
+      TablePlugin,
       CodeBlockPlugin,
       ImagePlugin.configure({
         parsers: { html: { deserializer: { parse: parseImageHTML } } },
@@ -356,7 +373,7 @@ export function Editor({
           },
         },
       }),
-      MarkdownPlugin,
+      documentMarkdownPlugin,
       sessionPlugin(doc, origin, documentId, generation),
       writingCopilot({
         endpoint: `/api/documents/${documentId}/completion`,
@@ -383,6 +400,10 @@ export function Editor({
         blockquote: Blockquote,
         img: ImageBlock,
         code_block: CodeBlock,
+        table: Table,
+        tr: TableRow,
+        td: TableCell,
+        th: TableCell,
       },
     },
   });

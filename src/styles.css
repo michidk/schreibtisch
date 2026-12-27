@@ -454,6 +454,7 @@ button:hover {
 }
 .document-content {
   width: 100%;
+  min-width: 0;
   max-width: 760px;
   min-height: 300px;
   flex: 1;
@@ -1324,15 +1325,36 @@ button:hover {
   padding: 0;
   background: transparent;
 }
-.markdown-content table {
+.markdown-content table,
+.document-content table {
   display: block;
+  max-width: 100%;
   overflow-x: auto;
   border-collapse: collapse;
 }
 .markdown-content th,
-.markdown-content td {
+.markdown-content td,
+.document-content th,
+.document-content td {
   border: 1px solid var(--border);
   padding: 6px 10px;
+}
+.document-content table {
+  margin: 0.7em 0;
+}
+.document-content th,
+.document-content td {
+  min-width: 10rem;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.document-content th {
+  background: var(--muted);
+  font-weight: 600;
+  text-align: left;
+}
+.document-content :is(th, td) > p {
+  margin: 0;
 }
 .markdown-content img {
   max-width: 100%;
@@ -1363,8 +1385,9 @@ button:hover {
 .document-content ol {
   margin-left: 1.5em !important;
 }
+.document-content p:has(> ul, > ol),
 .document-content li > p {
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 .document-content img {
   display: block;
