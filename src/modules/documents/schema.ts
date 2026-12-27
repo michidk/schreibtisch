@@ -6,6 +6,7 @@ import {
 } from '@platejs/basic-nodes';
 import { BaseLinkPlugin } from '@platejs/link';
 import { BaseCodeBlockPlugin } from '@platejs/code-block';
+import { codeBlockOptions } from './code-blocks';
 import { BaseImagePlugin, BaseMediaEmbedPlugin } from '@platejs/media';
 import { embedMarkdownRules, mediaEmbedConfiguration } from './embeds';
 import { BaseListPlugin } from '@platejs/list';
@@ -24,7 +25,7 @@ export const documentPlugins = [
   BaseLinkPlugin,
   BaseListPlugin,
   BaseTablePlugin,
-  BaseCodeBlockPlugin,
+  BaseCodeBlockPlugin.configure({ options: codeBlockOptions }),
   BaseImagePlugin.configure({
     parsers: { html: { deserializer: { parse: parseImageHTML } } },
   }),

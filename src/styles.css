@@ -500,6 +500,74 @@ button:hover {
   border-radius: 3px;
   font-size: 0.88em;
 }
+.document-content pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.document-code-block {
+  min-width: 0;
+  margin: 0.7em 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+}
+.code-block-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.code-block-language {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.code-block-language [data-slot='select-trigger'] {
+  width: 150px;
+  max-width: 100%;
+}
+.code-block-help {
+  flex: 1;
+}
+.document-code-block pre {
+  margin: 0;
+  padding: 12px;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.88em;
+  line-height: 1.65;
+}
+.document-content .document-code-block code {
+  display: block;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: inherit;
+}
+.document-code-line {
+  min-height: 1.65em;
+}
+.document-code-block :is(.hljs-keyword, .hljs-selector-tag, .hljs-type) {
+  color: var(--primary);
+}
+.document-code-block :is(.hljs-string, .hljs-regexp, .hljs-addition) {
+  color: var(--success);
+}
+.document-code-block :is(.hljs-number, .hljs-literal, .hljs-attr, .hljs-title) {
+  color: var(--warning);
+}
+.document-code-block :is(.hljs-comment, .hljs-quote, .hljs-meta) {
+  color: var(--muted-foreground);
+}
+.document-code-block :is(.hljs-deletion, .hljs-tag, .hljs-name) {
+  color: var(--destructive);
+}
 .ghost-text {
   color: var(--muted-foreground);
 }
@@ -994,8 +1062,8 @@ button:hover {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 8px;
-  margin-top: 12px;
+  gap: 12px;
+  margin-top: 16px;
   color: var(--muted-foreground);
   font-size: 11px;
 }
@@ -2512,7 +2580,7 @@ pre,
 .note-card-actions {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
   flex-shrink: 0;
 }
 .note-card .note-body {
@@ -3881,6 +3949,7 @@ pre,
 .markdown-editor.has-toolbar textarea {
   display: block;
   margin: 0;
+  padding: 12px;
   border: 0;
   border-radius: 0;
   box-shadow: none;

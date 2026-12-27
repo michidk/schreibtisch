@@ -12,7 +12,7 @@ A self-hosted writing app that keeps your drafts, research, and notes together. 
 
 ## What you can do
 
-- **Write and organize:** rich-text editing, projects, tags, custom properties, and archives.
+- **Write and organize:** rich-text editing, multiline code blocks with language-specific syntax highlighting, projects, tags, custom properties, and archives.
 - **Keep research close:** Markdown notes attached to passages or images, references, and independent document chats.
 - **Get AI assistance:** autocomplete, targeted rewrites, title suggestions, and whole-document corrections, clarity, or style reviews. Review proposed edits before accepting them.
 - **Work beyond text:** upload or generate images, crop and edit them, dictate passages, and embed YouTube videos or GitHub Gists.
@@ -66,8 +66,6 @@ For a managed VibePod preview, reuse the existing `schreibtisch` preview. If non
 Use the document action menu for export, history, moving, duplication, and archiving. **Command/Ctrl+K** finds documents and actions. **Tab** accepts autocomplete, **Escape** dismisses it, and **Ctrl+Space** requests it explicitly. Videos and Gists export as source links; external content is not bundled.
 
 Ask the chat “where is this?” or “what did you just modify?” to temporarily highlight up to five passages and scroll to the first. Highlights do not edit the document or move your cursor. They clear after 10 seconds, with **Clear highlights**, or with **Escape**; use **Show in document** to replay them. On phones and tablets, the context drawer closes to reveal the passage.
-
-Chat context includes link labels and destination URLs, including embed sources, from selected passages or the block at your cursor. Attached passages retain those destinations too. These are source references, not fetched page contents; the assistant still needs to inspect sources to verify claims. Large reference lists are capped and marked as incomplete.
 
 ## Configuration
 

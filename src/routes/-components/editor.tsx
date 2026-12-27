@@ -15,6 +15,8 @@ import {
   type NewDocumentResource,
 } from '../../modules/documents/append-resource';
 import { ResourceObserver } from './resource-observer';
+import { CodeBlock, CodeLine, CodeSyntaxLeaf } from './code-block';
+import { codeBlockOptions } from '../../modules/documents/code-blocks';
 import type { DocumentResourceIndex } from '../../modules/documents/resources';
 import { DocumentStatistics } from './document-statistics';
 import { AnnotatedContent, noteDecorations } from './annotated-content';
@@ -237,13 +239,6 @@ function ImageBlock(props: PlateElementProps) {
     </PlateElement>
   );
 }
-function CodeBlock(props: PlateElementProps) {
-  return (
-    <PlateElement {...props} as="pre">
-      <code>{props.children}</code>
-    </PlateElement>
-  );
-}
 function Blockquote(props: PlateElementProps) {
   return (
     <PlateElement {...props} as="blockquote">
@@ -367,7 +362,7 @@ export function Editor({
       LinkPlugin,
       ListPlugin,
       TablePlugin,
-      CodeBlockPlugin,
+      CodeBlockPlugin.configure({ options: codeBlockOptions }),
       ImagePlugin.configure({
         parsers: { html: { deserializer: { parse: parseImageHTML } } },
         options: {
@@ -416,6 +411,8 @@ export function Editor({
         img: ImageBlock,
         media_embed: EmbedBlock,
         code_block: CodeBlock,
+        code_line: CodeLine,
+        code_syntax: CodeSyntaxLeaf,
         table: Table,
         tr: TableRow,
         td: TableCell,
