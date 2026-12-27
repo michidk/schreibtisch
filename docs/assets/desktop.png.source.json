@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "tool": "readme-skill/0.1.0",
+  "inputHash": "aa72b48105edd8b245162913db3941c3f0fdef60714709f677772f4476a0f0d3",
+  "outputHash": "bceb0242ce7ea775ec835caeb3c113d06cd2eec1c64d956af55a11accdba084a",
+  "specification": {
+    "operation": "media",
+    "format": ".png",
+    "width": 1440,
+    "quality": 85,
+    "play": false,
+    "crop": null,
+    "variant": "local",
+    "sharp": "0.35.5"
+  },
+  "source": "schreibtisch-desktop.png",
+  "capture": {
+    "url": "https://michidk.github.io/schreibtisch/",
+    "date": "2026-12-27",
+    "method": "Headless Chrome via the VibePod headless-browser-fallback skill",
+    "viewport": { "width": 1440, "height": 960, "deviceScaleFactor": 1 },
+    "content": "Unmodified browser demo sample document; no private data"
+  }
+}
