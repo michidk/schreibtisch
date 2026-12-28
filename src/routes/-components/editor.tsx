@@ -46,7 +46,7 @@ import type { SelectionActionHandle } from './selection-actions';
 import { EditorToolbar } from './editor-toolbar';
 import { LinkDialog } from './link-dialog';
 import { WriteWithAI } from './write-with-ai';
-import { SlashMenu } from './slash-menu';
+import { SlashMenu, typedSlash } from './slash-menu';
 import type { AppCommand } from '../../components/command-palette';
 import type { KeyboardEvent } from 'react';
 import { EmbedDialog } from './embed-dialog';
@@ -739,25 +739,10 @@ export function Editor({
         onValueChange={() => {
           documentReview.changed();
           // Detected from the edit, not the key, so on-screen keyboards work too.
-          const typed = editor.operations.find(
-            (operation) =>
-              operation.type === 'insert_text' && operation.text === '/',
-          );
-          const focus = editor.selection?.focus;
-          if (
-            typed?.type === 'insert_text' &&
-            focus &&
-            PathApi.equals(typed.path, focus.path) &&
-            typed.offset + 1 === focus.offset &&
-            slashOpensCommands(editor, true)
-          ) {
+          const typed = typedSlash(editor);
+          if (typed) {
             slashStart?.unref();
-            setSlashStart(
-              editor.api.pointRef(
-                { path: typed.path, offset: typed.offset },
-                { affinity: 'backward' },
-              ),
-            );
+            setSlashStart(editor.api.pointRef(typed, { affinity: 'backward' }));
           }
           if (
             !ready ||

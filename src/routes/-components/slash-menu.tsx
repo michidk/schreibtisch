@@ -1,5 +1,5 @@
 import { Popover } from '@base-ui/react/popover';
-import { PathApi, PointApi, type SlateEditor } from 'platejs';
+import { PathApi, PointApi, TextApi, type SlateEditor } from 'platejs';
 import { useEditorSelector } from 'platejs/react';
 import {
   Fragment,
@@ -14,9 +14,37 @@ import {
   matchCommands,
   type AppCommand,
 } from '../../components/command-palette';
+import { slashOpensCommands } from '../../modules/documents/editor-commands';
 
 type PointRef = ReturnType<SlateEditor['api']['pointRef']>;
 
+/**
+ * Where the "/" just typed at the cursor starts a command, or null.
+ * Read from the edit, not the key, so on-screen keyboards work too.
+ */
+export function typedSlash(editor: SlateEditor) {
+  const focus = editor.selection?.focus;
+  if (
+    !focus ||
+    !editor.operations.some((operation) =>
+      operation.type === 'insert_text'
+        ? operation.text === '/' &&
+          PathApi.equals(operation.path, focus.path) &&
+          operation.offset + 1 === focus.offset
+        : // With pending marks (after a formatting command) Slate inserts a node instead of text.
+          operation.type === 'insert_node' &&
+          TextApi.isText(operation.node) &&
+          operation.node.text === '/' &&
+          PathApi.equals(
+            PathApi.parent(operation.path),
+            PathApi.parent(focus.path),
+          ),
+    ) ||
+    !slashOpensCommands(editor, true)
+  )
+    return null;
+  return { path: focus.path, offset: focus.offset - 1 };
+}
 /** Text typed after the "/" at `start`, or null once the cursor has left it. */
 export function slashQuery(editor: SlateEditor, start: PointRef['current']) {
   const focus = editor.selection?.focus;

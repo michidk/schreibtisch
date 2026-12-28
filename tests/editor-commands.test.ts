@@ -3,7 +3,7 @@ import {
   createDocumentEditor,
   toMarkdown,
 } from '../src/modules/documents/schema';
-import { slashQuery } from '../src/routes/-components/slash-menu';
+import { slashQuery, typedSlash } from '../src/routes/-components/slash-menu';
 import { matchCommands } from '../src/components/command-palette';
 import {
   formatSelection,
@@ -125,6 +125,27 @@ test('the inline menu follows the text typed after the slash and filters command
   editor.tf.select({ path: [0, 0], offset: 1 });
   expect(slashQuery(editor, start.current)).toBeNull();
   start.unref();
+});
+
+test('a typed slash opens commands, also right after toggling a mark', async () => {
+  const editor = createDocumentEditor([
+    { type: 'p', children: [{ text: '' }] },
+  ]);
+  editor.tf.select({ path: [0, 0], offset: 0 });
+  editor.tf.insertText('/');
+  expect(typedSlash(editor)).toEqual({ path: [0, 0], offset: 0 });
+  await Promise.resolve();
+  expect(typedSlash(editor)).toBeNull();
+  editor.tf.insertText(' ');
+  editor.tf.addMark('bold', true);
+  editor.tf.insertText('/');
+  const start = typedSlash(editor)!;
+  expect(
+    editor.api.string({ anchor: start, focus: editor.selection!.focus }),
+  ).toBe('/');
+  await Promise.resolve();
+  editor.tf.insertText('and/');
+  expect(typedSlash(editor)).toBeNull();
 });
 
 test('AI-written Markdown joins a paragraph mid-text and keeps block formatting on an empty line', () => {
